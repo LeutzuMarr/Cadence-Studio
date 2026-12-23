@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -6,9 +6,149 @@ import {
   Trash2,
   ArrowUp,
   WandSparkles,
+  ChevronDown,
 } from "lucide-react";
 import type { Plan, Word } from "./types";
 import { planEdits } from "./copilot";
+import { cutBounds, nextCut, rollCut } from "./actions";
+import { reviewPlan } from "./review";
+
+export function CutTiming({
+  p,
+  index,
+  snap,
+  apply,
+}: {
+  p: Plan;
+  index: number;
+  snap: boolean;
+  apply: (next: Plan, at: number) => void;
+}) {
+  const [side, choose] = useState<"in" | "out">("out");
+  const effective =
+    index === 0 ? "out" : index === p.shots.length - 1 ? "in" : side;
+  const i = effective === "out" ? index : index - 1;
+  const bounds = cutBounds(p, i);
+  const earlier = nextCut(p, i, -1, snap),
+    later = nextCut(p, i, 1, snap);
+  if (p.shots.length < 2) return null;
+  const at = p.shots[i]?.end ?? 0;
+  return (
+    <details className="trim cutTiming">
+      <summary>
+        Cut timing <small>{at.toFixed(2)}s</small>
+      </summary>
+      <label>
+        Boundary
+        <select
+          aria-label="Cut boundary"
+          value={effective}
+          onChange={(e) => choose(e.target.value as "in" | "out")}
+        >
+          {index > 0 && <option value="in">Before selected shot</option>}
+          {index < p.shots.length - 1 && (
+            <option value="out">After selected shot</option>
+          )}
+        </select>
+      </label>
+      <div className="row cutNudge">
+        <button
+          className="btn"
+          disabled={earlier === undefined}
+          onClick={() =>
+            earlier !== undefined && apply(rollCut(p, i, earlier), earlier)
+          }
+        >
+          <ChevronLeft /> Earlier
+        </button>
+        <strong>{at.toFixed(2)}s</strong>
+        <button
+          className="btn"
+          disabled={later === undefined}
+          onClick={() =>
+            later !== undefined && apply(rollCut(p, i, later), later)
+          }
+        >
+          Later <ChevronRight />
+        </button>
+      </div>
+      <small>
+        {!bounds
+          ? "Unlock both neighboring shots and leave source footage available."
+          : `${snap ? "Nearest legal beat" : "0.1s steps"} · ${bounds.min.toFixed(2)}–${bounds.max.toFixed(2)}s available. Total film length and captions stay fixed.`}
+      </small>
+    </details>
+  );
+}
+
+export function EditReview({
+  p,
+  jump,
+}: {
+  p: Plan;
+  jump: (at: number) => void;
+}) {
+  const r = useMemo(() => reviewPlan(p), [p]);
+  const pct =
+    r.cuts && r.beatAvailable
+      ? Math.round((r.onBeat / r.cuts) * 100) + "%"
+      : "—";
+  return (
+    <details className="trim editReview">
+      <summary>
+        Edit review{" "}
+        <small>
+          {r.findings.length
+            ? `${r.findings.length} to inspect`
+            : "No flagged cuts"}
+        </small>
+      </summary>
+      <div className="reviewMetrics">
+        <div>
+          <strong>{pct}</strong>
+          <small>On beat</small>
+        </div>
+        <div>
+          <strong>
+            {r.used}/{r.sources}
+          </strong>
+          <small>Sources used</small>
+        </div>
+        <div>
+          <strong>{r.quality ?? "—"}</strong>
+          <small>Sample quality</small>
+        </div>
+      </div>
+      <small>
+        Cut timing ±80 ms from the estimated beat grid. Quality is a sampled
+        estimate, not a creative score.
+      </small>
+      {r.findings.length ? (
+        <div className="reviewFindings">
+          {r.findings.map((f, i) => (
+            <button
+              key={i}
+              className="prompt"
+              onClick={() => jump(p.shots[f.index].start + 0.001)}
+            >
+              <span>
+                <b>Shot {String(f.index + 1).padStart(2, "0")}</b>
+                <br />
+                {f.text}
+              </span>
+              <ChevronDown />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p>
+          No unusually short, repeated-source or low-score shots in these
+          sampled checks.
+        </p>
+      )}
+    </details>
+  );
+}
 export function Proposal({
   p,
   t,

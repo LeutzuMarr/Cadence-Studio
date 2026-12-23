@@ -1488,3 +1488,110 @@ nav button:hover,
   height: 14px;
   margin-right: 5px;
 }
+
+/* The ruler, thumbnails, energy and words scroll together at every zoom. */
+.tracks {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+.railScroll {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #595850 #242422;
+}
+.railScroll .rails {
+  min-width: 100%;
+}
+.timelineZoom {
+  width: auto;
+  min-width: 58px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.cutTiming summary,
+.editReview summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.cutTiming summary::before,
+.editReview summary::before {
+  content: "›";
+  color: var(--sun);
+  margin-right: 1px;
+}
+.cutTiming[open] summary::before,
+.editReview[open] summary::before {
+  transform: rotate(90deg);
+}
+.cutTiming summary small,
+.editReview summary small {
+  margin-left: auto;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.cutNudge {
+  gap: 5px;
+}
+.cutNudge .btn {
+  flex: 1;
+  padding: 7px;
+  font-size: 12px;
+}
+.cutNudge strong {
+  font: 600 12px monospace;
+}
+.reviewMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.reviewMetrics > div {
+  background: #292925;
+  padding: 8px 5px;
+  border-radius: 6px;
+  display: grid;
+  gap: 5px;
+  text-align: center;
+}
+.reviewMetrics strong {
+  color: #edce82;
+  font:
+    600 17px "Space Grotesk Variable",
+    sans-serif;
+}
+.reviewMetrics small {
+  font-size: 9px;
+  line-height: 1.15;
+}
+.reviewFindings {
+  max-height: 200px;
+  overflow-y: auto;
+}
+.reviewFindings .prompt {
+  display: flex;
+  justify-content: space-between;
+  margin-block: 4px;
+  font-size: 11px;
+}
+.reviewFindings .prompt b {
+  color: #edce82;
+}
+@media (max-width: 640px) {
+  .tlhead {
+    gap: 6px;
+  }
+  .tlhead h2 {
+    font-size: 14px;
+  }
+  .timelineZoom {
+    min-width: 50px;
+    padding-inline: 5px;
+  }
+  .tlhead small:last-child {
+    display: none;
+  }
+}
