@@ -31,26 +31,37 @@ I can lock this shot, change the pace, and keep that moment in exactly the same 
 Or I can type a command. Watch the timeline shorten by four seconds. One click brings it back.
 
 9
-00:00:59,000 --> 00:01:06,000
-I can borrow colors from a reference, adjust the grade, and compare the result against the original.
+00:00:59,000 --> 00:01:04,500
+[Original music] Precise cut timing with beat snap or 0.1-second steps.
 
 10
-00:01:06,000 --> 00:01:15,000
-The same plan carries the narration and the words. Here I'm using estimated timing. Whisper can also transcribe recorded speech.
+00:01:04,500 --> 00:01:08,500
+Review estimated beat alignment and source coverage.
 
 11
-00:01:15,000 --> 00:01:23,000
-For a vertical post, the crop follows an estimate of the subject's position. I can check the framing before rendering.
+00:01:08,500 --> 00:01:15,000
+Preview combined explicit commands in Romanian and Italian.
 
 12
-00:01:23,000 --> 00:01:34,000
-Cadence Link packages the cut list, subtitles, beat markers, and editor scripts. The package passed offline checks. Native imports still need testing.
+00:01:15,000 --> 00:01:22,000
+I can borrow colors from a reference, adjust the grade, and compare the result against the original.
 
 13
-00:01:34,000 --> 00:01:41,000
-Finally, the browser records a seven twenty p video with sound. There's no upload of the source footage.
+00:01:22,000 --> 00:01:31,000
+The same plan carries the narration and the words. Here I'm using estimated timing. Whisper can also transcribe recorded speech.
 
 14
-00:01:41,000 --> 00:01:49,000
-Cadence gives you a first cut you can question, change, and finish. Try the demo, then bring your own clips.
+00:01:31,000 --> 00:01:39,000
+For a vertical post, the crop follows an estimate of the subject's position. I can check the framing before rendering.
 
+15
+00:01:39,000 --> 00:01:50,000
+Cadence Link packages the cut list, subtitles, beat markers, and editor scripts. The package passed offline checks. Native imports still need testing.
+
+16
+00:01:50,000 --> 00:01:57,000
+Finally, the browser records a seven twenty p video with sound. There's no upload of the source footage.
+
+17
+00:01:57,000 --> 00:02:05,000
+Cadence gives you a first cut you can question, change, and finish. Try the demo, then bring your own clips.
