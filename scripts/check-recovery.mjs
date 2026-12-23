@@ -3,7 +3,15 @@
 import assert from "node:assert/strict";
 import { restore } from "../src/restore.ts";
 import { preset } from "../src/engine.ts";
-import { splitShot, command } from "../src/actions.ts";
+import {
+  splitShot,
+  command,
+  cutBounds,
+  nextCut,
+  rollCut,
+} from "../src/actions.ts";
+import { normalizeEdit } from "../src/commands.ts";
+import { reviewPlan } from "../src/review.ts";
 const moment = {
   time: 1,
   score: 90,
@@ -119,6 +127,49 @@ let next = p;
 for (let i = 0; i < 2; i++)
   [next] = command(next, "Make it faster on the chorus", next.shots[0]);
 assert.equal(new Set(next.shots.map((s) => s.id)).size, next.shots.length);
+const bounds = cutBounds(p, 0);
+assert.equal(bounds.min, 2);
+assert.equal(nextCut(p, 0, -1, true), undefined);
+assert.equal(nextCut(p, 0, 1, true), 2.5);
+const rolled = rollCut(p, 0, 2.5);
+assert.equal(rolled.shots[0].end, 2.5);
+assert.equal(rolled.shots[1].start, 2.5);
+assert.equal(rolled.shots[1].offset, 0.5);
+assert.equal(rolled.shots[1].end, 4);
+assert.equal(rolled.duration, p.duration);
+assert.deepEqual(rolled.words, p.words);
+assert.equal((await restore(file(rolled), p)).shots[1].offset, 0.5);
+assert.equal(nextCut(rolled, 0, -1, true), 2);
+assert.throws(() => rollCut(p, 0, 1.5), /source footage/);
+assert.throws(() => rollCut(p, 0, NaN), /source footage/);
+assert.equal(
+  cutBounds({ ...p, shots: [{ ...p.shots[0], locked: true }, p.shots[1]] }, 0),
+  undefined,
+);
+assert.equal(reviewPlan(p).onBeat, 1);
+assert.equal(reviewPlan(p).used, 2);
+assert.equal(reviewPlan(rollCut(p, 0, 2.2)).onBeat, 0);
+assert.match(
+  reviewPlan(rollCut(p, 0, 2.2)).findings.at(-1).text,
+  /estimated beat/,
+);
+assert.equal(normalizeEdit("Înlocuiește cadrul 2"), "Replace shot 2");
+assert.equal(normalizeEdit("Sblocca inquadratura 2"), "Unlock shot 2");
+assert.equal(normalizeEdit("Culori mai calde"), "Warmer colors");
+assert.equal(normalizeEdit("Taglia 2,5 secondi"), "Cut 2.5 seconds");
+assert.equal(
+  normalizeEdit("Adaugă subtitrare: Ciao și bună!"),
+  "Add caption: Ciao și bună!",
+);
+assert.equal(command(p, "Volumul muzicii 40%", p.shots[0])[0].volume, 0.4);
+assert.equal(command(p, "Formato 9:16", p.shots[0])[0].format, "9:16");
+assert.throws(
+  () => command(p, "Volume musica 120%", p.shots[0]),
+  /between 0 and 100/,
+);
+console.log(
+  "PASS • roll edit bounds, locks, source out-point, caption stability, beat review and explicit Italian/Romanian commands",
+);
 console.log(
   "PASS • round-trip, swapped source order, malformed JSON, duplicate identifiers, wrong media, timeline bounds, captions and repeatable split IDs",
 );
