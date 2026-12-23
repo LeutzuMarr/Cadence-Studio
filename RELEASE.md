@@ -12,7 +12,8 @@ ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. 
 ## 24 December refinement gates
 
 - [x] New pure checks, build and targeted Chromium regression passed (timeline zoom, bounded roll edits, review, combined localized commands).
-- [ ] Full regression suite and public deployment of the refinement: verify CI and production separately.
+- [x] Full local suite 11/11, independent GitHub Actions [run 51464764523](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51464764523), matching source tree on main and READY production deployment. Public smoke verified the new zoom, roll edit, review and compound commands.
+- [x] Current screenshots, architecture diagram and revised 2:05 walkthrough prepared; 720p video and audio decode checked.
 
 ## Previous technical acceptance gates
 
@@ -41,7 +42,7 @@ The archive includes licensed pretrained models; the 23 MB MiniLM binary is unde
 
 ## Submission gates (owner)
 
-- [ ] Upload `Cadence-ForgeHacks.mp4` to YouTube/Vimeo using the visibility accepted by the organizer. Test the link in a logged-out tab. Video duration 1:49, under the 3-minute requirement.
+- [ ] Upload `Cadence-ForgeHacks-Polished.mp4` to YouTube/Vimeo using the visibility accepted by the organizer. Test the link in a logged-out tab. Video duration 2:05, under the 3-minute requirement.
 - [ ] In Devpost: project title, Open Innovation, public GitHub URL, live demo, accessible video URL, description from DEVPOST.md, and a screenshot/architecture diagram.
 - [ ] Ensure the description reflects **the actually deployed version**; if a feature is only local or unverified, mark that explicitly. Acknowledge AI coding assistance and pretrained models.
 - [ ] Review and submit. Confirm Devpost shows submitted status and correct inclusion in the hackathon before the deadline.

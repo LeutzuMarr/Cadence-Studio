@@ -4,7 +4,7 @@ These logs are from the local production build and Chromium. Phone and tablet te
 
 ## 24 December refinement (local)
 
-Pure checks and production build passed. Targeted Playwright regression passed in Chromium: 1/1, 9.2 seconds. It covers timeline zoom, no document overflow at desktop width, lock-aware cut nudging and undo, edit diagnostics, combined Romanian/Italian commands, precise music volume, and format changes. The complete refinement suite and remote deployment are separate gates.
+Pure checks and production build passed. Targeted Playwright regression passed in Chromium: 1/1, 9.2 seconds. It covers timeline zoom, no document overflow at desktop width, lock-aware cut nudging and undo, edit diagnostics, combined Romanian/Italian commands, precise music volume, and format changes. Full local regression: **11 passed (1.7m)**, including actual on-device MiniLM, exports and recovery; axe and error arrays empty. Independent [GitHub Actions run 51464764523](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51464764523) passed install, unit checks, build and Chromium. Squash commit 6cde0dbf7a9f821169fe39a8609499d993e2537c has the exact tested source tree. Public production smoke: 120 BPM, 10 shots, edit review 100% on beat and 6/6 sources, 3.00→2.50s roll edit and Undo, combined command confirms 40% and 9:16, Undo. At simulated 375px phone width the full editor and 2× zoom had no document overflow. Recorded Link package: 27 files, 10 cuts, 52 markers, 22 words, 720 frames, Resolve dry run passed. Updated video 125s, 3,000 frames at 720p, decoded successfully with audio. Native-host and optional external model limits remain.
 
 ## Previous release verification (GitHub Actions)
 

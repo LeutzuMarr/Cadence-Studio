@@ -6,7 +6,9 @@
 
 A student covering a school trip can find the best two seconds in a take, see how that moment lines up with a song and keep the shot when changing the pace. The browser does the analysis and editing. A professional editor can take the same decisions into a desktop workflow.
 
-![Cadence Studio editing Chasing Light](docs/studio.jpg)
+![Cadence Studio editing Chasing Light, with timeline zoom and edit review](docs/studio.jpg)
+
+[Copilot screenshot](docs/copilot.jpg) · [Portrait screenshot](docs/portrait.jpg) · [Architecture diagram](docs/architecture.png)
 
 ## Start here
 
