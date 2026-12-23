@@ -1,0 +1,2383 @@
+import { splitPoint, splitShot } from "./actions";
+import { Scissors } from "lucide-react";
+import { Proposal, CueEditor, backupKey, readBackup } from "./Tools";
+import { zipSync } from "fflate";
+import { createRoot } from "react-dom/client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  ArrowUp,
+  Play,
+  Pause,
+  Plus,
+  ChevronDown,
+  ShieldCheck,
+  HardDrive,
+  Upload,
+  LockKeyhole,
+  LockKeyholeOpen,
+  Undo2,
+  Redo2,
+  Download,
+  Clapperboard,
+  Music2,
+  Film,
+  SkipBack,
+  SkipForward,
+  Maximize2,
+  WandSparkles,
+  SlidersHorizontal,
+  AudioLines,
+  Captions,
+  X,
+  Check,
+  ScanLine,
+  Repeat2,
+  Link2,
+  Copy,
+  LoaderCircle,
+  Clock3,
+  PanelTop,
+  Volume2,
+  Video,
+  ChevronRight,
+  Trash2,
+} from "lucide-react";
+import type { Plan, Style, Clip } from "./types";
+import {
+  direct,
+  preset,
+  analyzeClip,
+  analyzeMusic,
+  analyzeReference,
+} from "./engine";
+import {
+  audio,
+  play,
+  video,
+  seek,
+  thumb,
+  paint,
+  current,
+  release,
+  type Assets,
+} from "./media";
+import { assemble, command, recut, styles, swap } from "./actions";
+import {
+  mix,
+  wav,
+  timedWords,
+  transcribe,
+  replaceShotWords,
+  translate,
+  snapWords,
+} from "./sound";
+import { social, report, editorPackage } from "./link";
+import "./base.css";
+import "./studio.css";
+const formats = ["16:9", "9:16", "1:1"] as const;
+const maxClips = 60;
+const maxAudioBytes = 100 * 1024 * 1024;
+const panels = ["Director", "Style", "Sound", "Captions", "Copilot"] as const;
+const icons = [
+  Clapperboard,
+  SlidersHorizontal,
+  AudioLines,
+  Captions,
+  WandSparkles,
+];
+const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
+const time = (t: number) => pad(t / 60) + ":" + pad(t % 60);
+const stamp = (t: number) => time(t) + "." + pad((t * 100) % 100);
+const blob = (data: unknown) =>
+  new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+function save(b: Blob, name: string) {
+  const url = URL.createObjectURL(b),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 90000);
+}
+function Brand() {
+  return (
+    <h1>
+      <svg viewBox="0 0 42 36" width="38" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M12 2h8L8 34H0zm11 0h8L19 34h-8zm11 0h8L30 34h-8z"
+        />
+      </svg>
+      Cadence <span>Studio</span>
+    </h1>
+  );
+}
+function Icon({
+  name,
+  go,
+  children,
+  disabled = false,
+}: {
+  name: string;
+  go: () => void;
+  children: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      className="icon"
+      aria-label={name}
+      title={name}
+      disabled={disabled}
+      onClick={go}
+    >
+      {children}
+    </button>
+  );
+}
+function Line({
+  name,
+  value,
+  min,
+  max,
+  step = 1,
+  change,
+}: {
+  name: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  change: (n: number) => void;
+}) {
+  return (
+    <label className="line">
+      <span>
+        {name}
+        <b aria-hidden="true">{Number(value.toFixed(2))}</b>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => change(+e.target.value)}
+      />
+    </label>
+  );
+}
+function FileButton({
+  label,
+  accept,
+  multiple = false,
+  choose,
+  icon = <Upload />,
+}: {
+  label: string;
+  accept: string;
+  multiple?: boolean;
+  choose: (files: File[]) => void;
+  icon?: ReactNode;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button className="btn file" onClick={() => ref.current?.click()}>
+        {icon}
+        {label}
+      </button>
+      <input
+        hidden
+        ref={ref}
+        aria-label={label}
+        type="file"
+        multiple={multiple}
+        accept={accept}
+        onChange={(e) => {
+          if (e.target.files?.length) choose([...e.target.files]);
+          e.target.value = "";
+        }}
+      />
+    </>
+  );
+}
+function Timeline({
+  p,
+  t,
+  assets,
+  go,
+}: {
+  p: Plan;
+  t: number;
+  assets: Assets;
+  go: (x: number) => void;
+}) {
+  const pos = (n: number) => (n / p.duration) * 100 + "%";
+  return (
+    <section className="timeline" aria-label="Timeline">
+      <div className="row tlhead">
+        <h2>
+          <PanelTop />
+          Timeline
+        </h2>
+        <small>{p.shots.length} shots</small>
+        <span className="spacer" />
+        <span className="beat">
+          <AudioLines />
+          {p.music.bpm} BPM
+        </span>
+        <small>{time(p.duration)}</small>
+      </div>
+      <div className="tracks">
+        <aside>
+          <Clock3 />
+          <Video />
+          <Music2 />
+          {p.words.length > 0 && <Captions />}
+        </aside>
+        <div
+          className="rails"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            go(((e.clientX - r.left) / r.width) * p.duration);
+          }}
+        >
+          <div className="ruler">
+            {Array.from(
+              {
+                length: Math.ceil(
+                  p.duration / Math.max(1, Math.ceil(p.duration / 10)),
+                ),
+              },
+              (_, i) => i * Math.max(1, Math.ceil(p.duration / 10)),
+            ).map((x) => (
+              <span key={x} style={{ left: pos(x) }}>
+                {time(x)}
+              </span>
+            ))}
+          </div>
+          <div className="strip">
+            {p.shots.map((s, i) => (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  go(s.start + 0.001);
+                }}
+                aria-label={"Shot " + pad(i + 1)}
+                title={s.role + " · " + s.reason}
+                key={s.start}
+                style={{
+                  width: pos(s.end - s.start),
+                  backgroundImage: "url(" + assets[s.clipId].thumb + ")",
+                }}
+                className={current(p, t) === s ? "chosen" : ""}
+              >
+                <b>{s.locked ? <LockKeyhole /> : pad(i + 1)}</b>
+              </button>
+            ))}
+          </div>
+          <div className="wave">
+            <svg preserveAspectRatio="none" viewBox="0 0 720 60">
+              {Array.from({ length: 360 }, (_, i) => {
+                const a =
+                  p.music.energy[
+                    Math.floor(
+                      (((i / 360) * p.duration) / p.music.duration) *
+                        p.music.energy.length,
+                    )
+                  ] || 0;
+                const h = 2 + 26 * a;
+                return (
+                  <path
+                    key={i}
+                    d={"M" + 2 * i + " " + (30 - h) + "v" + 2 * h}
+                  />
+                );
+              })}
+            </svg>
+            {p.music.sections
+              .filter((z) => z.start < p.duration)
+              .map((z, i, list) => (
+                <span
+                  key={z.start}
+                  style={{
+                    left: pos(z.start),
+                    width: pos((list[i + 1]?.start ?? p.duration) - z.start),
+                  }}
+                >
+                  {z.name}
+                </span>
+              ))}
+          </div>
+          {p.words.length > 0 && (
+            <div className="wordline">
+              {p.words.map((w, i) => (
+                <span
+                  key={i}
+                  style={{ left: pos(w.start), width: pos(w.end - w.start) }}
+                >
+                  {w.text}
+                </span>
+              ))}
+            </div>
+          )}
+          {p.music.beats
+            .filter((b) => b < p.duration)
+            .map((b) => (
+              <i
+                key={b}
+                style={{ left: pos(b) }}
+                className={p.music.downbeats.includes(b) ? "down" : ""}
+              />
+            ))}
+          <div className="head" style={{ left: pos(t) }} />
+        </div>
+      </div>
+      <input
+        aria-label="Seek film"
+        className="scrubber"
+        type="range"
+        min={0}
+        step={0.02}
+        max={p.duration}
+        value={t}
+        onChange={(e) => go(+e.target.value)}
+      />
+    </section>
+  );
+}
+function App() {
+  const [p, set] = useState<Plan>(),
+    [past, history] = useState<Plan[]>([]),
+    [future, redo] = useState<Plan[]>([]);
+  const [panel, tab] = useState<(typeof panels)[number]>("Director"),
+    [t, tick] = useState(0),
+    [raw, before] = useState(false),
+    [busy, wait] = useState(""),
+    [msg, note] = useState(""),
+    [running, run] = useState(false),
+    [modal, open] = useState(""),
+    [feedback, answer] = useState(""),
+    [files, add] = useState<File[]>([]),
+    [song, track] = useState<File>(),
+    [ref, reference] = useState<File>(),
+    [style, choose] = useState("Cinematic"),
+    [length, limit] = useState(30),
+    [from, source] = useState("en"),
+    [to, target] = useState("it"),
+    [recording, record] = useState<AudioBuffer>(),
+    [recName, rname] = useState(""),
+    [cover, select] = useState(0),
+    [rendering, render] = useState(false),
+    [drag, dragging] = useState(false),
+    [detail, inspect] = useState<Clip>(),
+    [download, ready] = useState<{ file: Blob; name: string }>();
+  const [dismissed, dismiss] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importController = useRef<AbortController>(null);
+  const [draft, offer] = useState<string | null>(null),
+    [saving, autosave] = useState(false),
+    [filter, search] = useState(""),
+    [highest, sort] = useState(false),
+    [progress, stage] = useState("");
+  useEffect(() => {
+    if (!p || !saving) return;
+    try {
+      localStorage.setItem(backupKey(p), JSON.stringify(p));
+    } catch {
+      autosave(false);
+      notify("Storage unavailable. Save your edit plan from the title menu.");
+    }
+  }, [p, saving]);
+  const [snap, snapping] = useState(true);
+  const [ordered, order] = useState(false);
+  const preciseAvailable =
+    typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined";
+  const [precise, quality] = useState(preciseAvailable);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const assets = useRef<Assets>({}),
+    music = useRef<AudioBuffer>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
+    controller = useRef<AbortController>(null),
+    timer = useRef<number>(0),
+    mode = useRef(false);
+  const s = p && current(p, t),
+    clip = p?.clips.find((c) => c.id === s?.clipId),
+    index = p && s ? p.shots.indexOf(s) : 0;
+  const split = p && s ? splitPoint(p, s, t, snap) : undefined;
+  function divide() {
+    if (!p || !s || split === undefined) return;
+    safe(() => {
+      commit(
+        splitShot(p, s, t, snap),
+        "Split at " +
+          stamp(split) +
+          " · choose a clip to replace the second half",
+      );
+      tick(split);
+    });
+  }
+  function notify(x: string) {
+    note(x);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => note(""), 5500);
+  }
+  function fail(e: unknown) {
+    notify(e instanceof Error ? e.message : String(e));
+  }
+  function stop() {
+    controller.current?.abort();
+    mode.current = false;
+    run(false);
+  }
+  function jump(x: number) {
+    stop();
+    tick(Math.max(0, Math.min(x, p?.duration ?? 0)));
+  }
+  function commit(next: Plan, info = "") {
+    if (p) {
+      answer("");
+      ready(undefined);
+    }
+    if (p) {
+      history([...past.slice(-59), p]);
+      redo([]);
+    }
+    stop();
+    set(next);
+    tick((old) => Math.min(old, next.duration - 0.001));
+    if (info) notify(info);
+  }
+  function patch(d: Partial<Plan>) {
+    if (p) commit({ ...p, ...d });
+  }
+  function recipe(d: Partial<Style>) {
+    if (p) patch({ style: { ...p.style, ...d } });
+  }
+  function revert(back = true) {
+    const list = back ? past : future,
+      n = list.at(-1);
+    if (!p || !n) return;
+    stop();
+    if (back) {
+      redo([...future, p]);
+      history(past.slice(0, -1));
+    } else {
+      history([...past, p]);
+      redo(future.slice(0, -1));
+    }
+    ready(undefined);
+    set(n);
+    tick(Math.min(t, n.duration - 0.001));
+    answer("");
+  }
+  function safe(f: () => void) {
+    try {
+      f();
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function job(label: string, f: () => Promise<void>) {
+    stop();
+    wait(label);
+    try {
+      await f();
+    } catch (e) {
+      fail(e);
+    } finally {
+      wait("");
+    }
+  }
+  async function readStyle(f: File) {
+    const url = URL.createObjectURL(f);
+    try {
+      if (f.type.startsWith("image")) {
+        const im = new Image();
+        im.src = url;
+        await im.decode();
+        return await analyzeReference(im);
+      }
+      const v = await video(url);
+      try {
+        return await analyzeReference(v);
+      } finally {
+        v.removeAttribute("src");
+        v.load();
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  async function build(demo = false) {
+    if (importController.current) return;
+    if (!demo && (!song || !files.length || files.length > maxClips)) {
+      notify("Choose 1–" + maxClips + " clips and one soundtrack.");
+      return;
+    }
+    if (!demo && (song!.size > maxAudioBytes || !song!.size)) {
+      notify("Choose a non-empty song smaller than 100 MB.");
+      return;
+    }
+    const ac = audio();
+    const ctl = new AbortController();
+    importController.current = ctl;
+    setImporting(true);
+    const sources = demo
+      ? Array.from({ length: 6 }, (_, i) => ({
+          name: pad(i + 1) + ".webm",
+          url: "/demo/" + pad(i + 1) + ".webm",
+        }))
+      : files.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
+    const media: Assets = {};
+    await job("Listening to the soundtrack", async () => {
+      try {
+        let buf: AudioBuffer;
+        try {
+          const bytes = demo
+            ? await (
+                await fetch("/demo/Dawn.wav", { signal: ctl.signal })
+              ).arrayBuffer()
+            : await song!.arrayBuffer();
+          ctl.signal.throwIfAborted();
+          buf = await ac.decodeAudioData(bytes);
+        } catch (e) {
+          ctl.signal.throwIfAborted();
+          throw Error(
+            "Can't decode " +
+              (demo ? "the demo soundtrack" : song!.name) +
+              ". Try WAV or MP3.",
+          );
+        }
+        ctl.signal.throwIfAborted();
+        if (buf.duration < 3)
+          throw Error("Choose music at least 3 seconds long.");
+        const sequence = !demo && ordered;
+        const span = Math.min(sequence ? 180 : 40, buf.duration);
+        const windowBuf = ac.createBuffer(
+          Math.min(buf.numberOfChannels, 2),
+          Math.floor(span * buf.sampleRate),
+          buf.sampleRate,
+        );
+        windowBuf.copyToChannel(
+          buf.getChannelData(0).subarray(0, windowBuf.length),
+          0,
+        );
+        if (windowBuf.numberOfChannels > 1)
+          windowBuf.copyToChannel(
+            buf.getChannelData(1).subarray(0, windowBuf.length),
+            1,
+          );
+        const data = analyzeMusic(windowBuf, demo ? "Dawn.wav" : song!.name);
+        const clips: Clip[] = [];
+        for (const [i, item] of sources.entries()) {
+          wait("Finding strong moments · " + (i + 1) + " / " + sources.length);
+          ctl.signal.throwIfAborted();
+          const id = "v" + i;
+          try {
+            const v = await video(item.url);
+            // Register immediately, so cancellation or failed analysis releases
+            // even media that has not yet produced a thumbnail.
+            media[id] = { video: v, thumb: "", url: item.url };
+            const c = await analyzeClip(v, id, item.name, ctl.signal);
+            const best = c.moments.reduce((a, b) =>
+              a.score > b.score ? a : b,
+            );
+            await seek(v, best.time);
+            ctl.signal.throwIfAborted();
+            media[id].thumb = thumb(v);
+            clips.push(c);
+          } catch (e) {
+            ctl.signal.throwIfAborted();
+            throw Error(
+              "Couldn't read " +
+                item.name +
+                ". Remove it or convert to H.264 MP4 or WebM, then retry. " +
+                (e instanceof Error ? e.message : ""),
+            );
+          }
+        }
+        wait("Directing the first cut");
+        const look =
+          !demo && !sequence && ref
+            ? await readStyle(ref)
+            : preset(demo ? "Cinematic" : style);
+        ctl.signal.throwIfAborted();
+        let plan = direct(
+          clips,
+          data,
+          look,
+          Math.min(demo ? 24 : length, buf.duration),
+        );
+
+        if (sequence) plan = assemble(plan);
+        release(assets.current);
+        assets.current = media;
+        music.current = windowBuf;
+        autosave(false);
+        offer(readBackup(plan));
+        dismiss(false);
+        search("");
+        sort(false);
+        set(plan);
+        history([]);
+        redo([]);
+        open("");
+        tab("Director");
+        tick(0);
+        before(false);
+        record(undefined);
+        rname("");
+        answer("");
+        ready(undefined);
+        add([]);
+        track(undefined);
+        reference(undefined);
+        select(0);
+        notify(
+          (sequence ? "Sequence" : "First cut") +
+            " ready · " +
+            plan.shots.length +
+            " shots",
+        );
+      } catch (e) {
+        release(media);
+        sources.forEach((a) => URL.revokeObjectURL(a.url));
+        if (ctl.signal.aborted)
+          notify("Import cancelled. Your previous project is unchanged.");
+        else throw e;
+      } finally {
+        importController.current = null;
+        setImporting(false);
+      }
+    });
+  }
+  function collect(list: File[]) {
+    const tracks = list.filter(
+      (f) =>
+        f.type.startsWith("audio") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(f.name),
+    );
+    if (tracks.length > 1)
+      notify("Using the first soundtrack. Choose Add song to change it.");
+    if (tracks.length) track(tracks[0]);
+    const videos = list.filter(
+      (f) =>
+        f.type.startsWith("video") || /\.(mov|webm|mp4|m4v)$/i.test(f.name),
+    );
+    const photo = list.find((f) => f.type.startsWith("image"));
+    if (photo) reference(photo);
+    if (
+      new Set([...files, ...videos].map((f) => f.name)).size <
+      files.length + videos.length
+    )
+      notify("Duplicate names detected. Rename duplicate files to keep both.");
+    if (!videos.length && !tracks.length && !photo)
+      notify("Drop video files and one song.");
+    const selected = [
+      ...new Map(
+        [
+          ...files,
+          ...videos.filter((v) => !files.some((o) => o.name === v.name)),
+        ].map((f) => [f.name, f]),
+      ).values(),
+    ];
+    if (selected.length > maxClips) {
+      notify(
+        "This project supports up to " +
+          maxClips +
+          " clips. Select a smaller batch.",
+      );
+    } else add(selected);
+    open("New project");
+  }
+  useEffect(() => {
+    if (!p || !s || !canvas.current || running || rendering || mode.current)
+      return;
+    let valid = true;
+    const c = canvas.current,
+      v = assets.current[s.clipId].video;
+    seek(v, s.offset + t - s.start)
+      .then(() => {
+        if (valid && !mode.current) paint(c, p, v, t, s, raw);
+      })
+      .catch((e) => {
+        if (valid) fail(e);
+      });
+    return () => {
+      valid = false;
+    };
+  }, [p, t, running, rendering, raw, s]);
+  async function perform(recordFilm = false, all = false) {
+    if (!p || !canvas.current || !music.current) return;
+    if (mode.current) {
+      stop();
+      return;
+    }
+    audio();
+    before(false);
+    const ctl = new AbortController();
+    controller.current = ctl;
+    mode.current = true;
+    if (recordFilm) {
+      open("");
+      render(true);
+      ready(undefined);
+    } else run(true);
+    try {
+      wait(
+        "Mixing audio" + (p.voice && !recording ? " · local voice 21 MB" : ""),
+      );
+      const sound = await mix(p, music.current, recording);
+      if (ctl.signal.aborted) return;
+      wait("");
+      const outputs: Record<string, Uint8Array> = {};
+      for (const format of all ? formats : [p.format]) {
+        stage(format);
+        if (ctl.signal.aborted) return;
+        const from = recordFilm || t >= p.duration - 0.06 ? 0 : t;
+        const result: Blob | undefined =
+          recordFilm && precise
+            ? await (
+                await import("./encode")
+              ).encode(
+                canvas.current!,
+                { ...p, format },
+                assets.current,
+                sound.mix,
+                ctl.signal,
+                tick,
+              )
+            : await play(
+                canvas.current!,
+                { ...p, format },
+                assets.current,
+                sound.mix,
+                from,
+                recordFilm,
+                ctl.signal,
+                (x) => {
+                  tick(x);
+                },
+              );
+        if (ctl.signal.aborted) return;
+        if (result) {
+          const name =
+            "Cadence-" +
+            format.replace(":", "x") +
+            (result.type.includes("mp4") ? ".mp4" : ".webm");
+          if (all) outputs[name] = new Uint8Array(await result.arrayBuffer());
+          else {
+            ready({ name, file: result });
+            save(result, name);
+          }
+        }
+      }
+      if (all) {
+        const file = new Blob([new Uint8Array(zipSync(outputs, { level: 0 }))]);
+        ready({ name: "Cadence-formats.zip", file });
+        save(file, "Cadence-formats.zip");
+      }
+      tick(0);
+      if (recordFilm) notify("Render complete. Your film is ready.");
+    } catch (e) {
+      fail(e);
+    } finally {
+      if (controller.current !== ctl) return;
+      mode.current = false;
+      run(false);
+      render(false);
+      wait("");
+    }
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        busy ||
+        modal ||
+        rendering ||
+        !p ||
+        /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)
+      )
+        return;
+      if (e.target instanceof HTMLButtonElement && e.code === "Space") return;
+      if (
+        e.code === "KeyS" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.repeat &&
+        !running
+      )
+        divide();
+      if (e.code === "Space") {
+        e.preventDefault();
+        void perform();
+      }
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        jump(t + (e.key === "ArrowRight" ? 1 : -1) * 0.25);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        revert(!e.shiftKey);
+      }
+    }
+    function hide() {
+      if (document.hidden && mode.current) {
+        stop();
+        notify("Playback stopped. Keep this tab visible while exporting.");
+      }
+    }
+    document.addEventListener("keydown", key);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  });
+  function send(q: string) {
+    if (!p || !s) return;
+    try {
+      const [next, result] = command(p, q, s);
+      if (JSON.stringify(next) === JSON.stringify(p))
+        throw Error("That change is already applied.");
+      commit(next);
+      answer(result);
+    } catch (e) {
+      answer(e instanceof Error ? e.message : String(e));
+    }
+  }
+  function recover() {
+    if (!p || !draft) return;
+    void job("Restoring draft", async () => {
+      const { restore } = await import("./restore");
+      const saved = await restore(new File([draft], "draft.json"), p);
+      commit(saved, "Draft restored. Reattach recorded narration if used.");
+      offer(null);
+      autosave(true);
+      open("");
+    });
+  }
+  function clearDraft() {
+    if (!p) return;
+    safe(() => {
+      localStorage.removeItem(backupKey(p));
+      offer(null);
+      autosave(false);
+      notify("Local draft removed.");
+    });
+  }
+  function dialog(title: string) {
+    stop();
+    open(title);
+  }
+  async function pack() {
+    if (!p) return;
+    await job("Preparing editor tracks", async () => {
+      const sounds = await mix(p, music.current!, recording, true),
+        extras: Record<string, Uint8Array> = {};
+      for (const [name, b] of Object.entries(sounds))
+        if (b) extras[name + ".wav"] = wav(b);
+      save(await editorPackage(p, extras), "Cadence-Link.zip");
+    });
+  }
+  const titles = p
+    ? [
+        p.title,
+        p.title + " • A short film",
+        p.clips
+          .flatMap((c) => c.tags)
+          .filter((a) => !a.includes("%"))[0]
+          ?.split(",")[0]
+          ?.toUpperCase() +
+          " / " +
+          p.title,
+      ]
+    : [];
+  async function makeCover() {
+    if (!p || !s) return;
+    await job("Preparing cover", async () => {
+      const v = assets.current[s.clipId].video;
+      await seek(v, s.offset + t - s.start);
+      const c = document.createElement("canvas");
+      paint(c, p, v, t, s, false, titles[cover]);
+      c.toBlob((b) => b && save(b, "Cadence-cover.jpg"), "image/jpeg", 0.95);
+    });
+  }
+  const looks = (p0?: Plan) => (
+    <div className="looks">
+      {styles.map((v, i) => (
+        <button
+          key={v}
+          aria-pressed={(p0 ? p0.style.preset : style) === v}
+          onClick={() =>
+            p0
+              ? safe(() => commit(recut(p0, preset(v)), v + " cut applied"))
+              : choose(v)
+          }
+        >
+          <img alt="" src={"/demo/" + [1, 4, 3, 2][i] + ".jpg"} />
+          <span>{v}</span>
+          {(p0 ? p0.style.preset : style) === v && <Check />}
+        </button>
+      ))}
+    </div>
+  );
+  const langs = [
+    ["en", "English"],
+    ["it", "Italian"],
+    ["ro", "Romanian"],
+  ];
+  return (
+    <div
+      className={p ? "app" : "app landing"}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!busy && !rendering) dragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.relatedTarget) dragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragging(false);
+        if (!busy && !rendering) {
+          stop();
+          collect([...e.dataTransfer.files]);
+        }
+      }}
+    >
+      <header>
+        <Brand />
+        {p ? (
+          <>
+            <span className="vline" />
+            <button
+              className="project"
+              onClick={() => dialog("Project settings")}
+            >
+              {p.title || "Untitled"}
+              <ChevronDown />
+            </button>
+            <div className="spacer" />
+            <Icon name="Undo" disabled={!past.length} go={() => revert()}>
+              <Undo2 />
+            </Icon>
+            <Icon
+              name="Redo"
+              disabled={!future.length}
+              go={() => revert(false)}
+            >
+              <Redo2 />
+            </Icon>
+            <button
+              className="btn quiet link"
+              onClick={() => dialog("Cadence Link")}
+            >
+              <Link2 />
+              Cadence Link
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => dialog("Export film")}
+            >
+              <ArrowUpRight />
+              Export
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="spacer" />
+            <span className="local">
+              <ShieldCheck />
+              On-device processing
+            </span>
+          </>
+        )}
+      </header>
+      {!p ? (
+        <main className="front">
+          <section className="intro">
+            <div className="eyebrow">
+              <span /> AI VIDEO EDITOR
+            </div>
+            <h2>
+              Cut to
+              <br />
+              the <em>beat.</em>
+            </h2>
+            <p>
+              Drop in your clips and a song. Get a first cut that follows the
+              music, with every shot yours to change.
+            </p>
+            <div className="buttons">
+              <button
+                className="btn primary"
+                onClick={() => open("New project")}
+              >
+                <Plus />
+                New project
+              </button>
+              <button className="btn" onClick={() => build(true)}>
+                <Play fill="currentColor" />
+                Try the demo
+              </button>
+            </div>
+            <small>
+              <HardDrive />
+              Your media stays in this browser.
+            </small>
+          </section>
+          <section className="showcase" aria-label="Demo film">
+            <button
+              className="poster"
+              onClick={() => open("Chasing Light · Preview")}
+            >
+              <img
+                src="/demo/poster.jpg"
+                alt="Golden hot air balloons over a mountain range at sunrise"
+              />
+              <span className="counter">01 / 06</span>
+              <span className="posterplay">
+                <Play fill="currentColor" />
+              </span>
+              <span className="posterlabel">
+                Chasing Light <small>00:24</small>
+              </span>
+            </button>
+            <div className="mini">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <img key={i} alt="" src={"/demo/" + i + ".jpg"} />
+              ))}
+            </div>
+            <div className="miniwave">
+              {Array.from({ length: 155 }, (_, i) => (
+                <i
+                  key={i}
+                  style={{
+                    height:
+                      12 +
+                      Math.abs(Math.sin(i * 0.22) * Math.cos(i * 0.9)) * 83 +
+                      "%",
+                  }}
+                />
+              ))}
+            </div>
+            <span className="needle" />
+          </section>
+        </main>
+      ) : (
+        s &&
+        clip && (
+          <>
+            {draft && !dismissed && (
+              <div className="resume">
+                <span>Saved edit found for these sources</span>
+                <button className="tiny on" onClick={recover}>
+                  Restore draft
+                </button>
+                <button className="tiny" onClick={() => dismiss(true)}>
+                  Later
+                </button>
+              </div>
+            )}
+            <main className="workspace">
+              <section className="bin">
+                <div className="row">
+                  <h2>
+                    Media <small>{p.clips.length}</small>
+                  </h2>
+                  <span className="spacer" />
+                  <Icon name="New project" go={() => dialog("New project")}>
+                    <Plus />
+                  </Icon>
+                </div>
+                <div className="libraryTools">
+                  <input
+                    type="search"
+                    aria-label="Search footage"
+                    placeholder="Find clips or tags"
+                    value={filter}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                  <button
+                    className="tiny"
+                    aria-pressed={highest}
+                    onClick={() => sort(!highest)}
+                  >
+                    Score ↓
+                  </button>
+                </div>
+                {filter &&
+                  !p.clips.some((c) =>
+                    [c.name, ...c.tags]
+                      .join(" ")
+                      .toLowerCase()
+                      .includes(filter.trim().toLowerCase()),
+                  ) && (
+                    <button className="tiny" onClick={() => search("")}>
+                      No results · Clear
+                    </button>
+                  )}
+                <div className="grid">
+                  {p.clips
+                    .filter((c) =>
+                      [c.name, ...c.tags]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(filter.trim().toLowerCase()),
+                    )
+                    .sort((a, b) => (highest ? b.score - a.score : 0))
+                    .map((c) => (
+                      <button
+                        key={c.id}
+                        title={c.name + " · " + c.tags.join(" · ")}
+                        onClick={() => {
+                          inspect(c);
+                          dialog("Clip details");
+                        }}
+                        className={"asset " + (clip === c ? "active" : "")}
+                      >
+                        <div>
+                          <img src={assets.current[c.id].thumb} alt="" />
+                          <span>{time(c.duration)}</span>
+                          <b>{Math.round(c.score)}</b>
+                        </div>
+                        <small>{c.name}</small>
+                      </button>
+                    ))}
+                </div>
+                <h3>Soundtrack</h3>
+                <button className="song" onClick={() => tab("Sound")}>
+                  <Music2 />
+                  <span>
+                    {p.music.name}
+                    <small>
+                      {p.music.bpm} BPM · {time(p.music.duration)}
+                    </small>
+                  </span>
+                </button>
+                <div className="foot">
+                  <ShieldCheck />
+                  {saving ? "Plan saved locally" : "On this device"}
+                </div>
+              </section>
+              <section
+                className={
+                  "viewer " +
+                  (p.format === "9:16"
+                    ? "portrait"
+                    : p.format === "1:1"
+                      ? "equal"
+                      : "wide")
+                }
+              >
+                <div className="row viewerbar">
+                  <span className="dot" />
+                  <span className="viewerlabel">
+                    {raw ? "Original" : s.role} · {pad(index + 1)}
+                  </span>
+                  <span className="spacer" />
+                  <select
+                    aria-label="Frame format"
+                    value={p.format}
+                    onChange={(e) =>
+                      patch({ format: e.target.value as Plan["format"] })
+                    }
+                  >
+                    {formats.map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                  <Icon
+                    name="Full screen"
+                    go={() => canvas.current?.requestFullscreen?.().catch(fail)}
+                  >
+                    <Maximize2 />
+                  </Icon>
+                </div>
+                <div className="screen">
+                  <canvas
+                    width="1280"
+                    height="720"
+                    ref={canvas}
+                    aria-label="Film preview"
+                    onClick={() => perform()}
+                  />
+                </div>
+                <div className="transport">
+                  <span>
+                    {stamp(t)} <small>/ {time(p.duration)}</small>
+                  </span>
+                  <div className="row">
+                    <Icon
+                      name="Previous shot"
+                      go={() =>
+                        jump(p.shots[Math.max(0, index - 1)].start + 0.001)
+                      }
+                    >
+                      <SkipBack />
+                    </Icon>
+                    <button
+                      className="play"
+                      aria-label={running ? "Pause" : "Play"}
+                      onClick={() => perform()}
+                    >
+                      {running ? (
+                        <Pause fill="currentColor" />
+                      ) : (
+                        <Play fill="currentColor" />
+                      )}
+                    </button>
+                    <Icon
+                      name="Next shot"
+                      go={() =>
+                        jump(
+                          p.shots[Math.min(p.shots.length - 1, index + 1)]
+                            .start + 0.001,
+                        )
+                      }
+                    >
+                      <SkipForward />
+                    </Icon>
+                  </div>
+                  <div className="row">
+                    <Icon name="Mix sound" go={() => tab("Sound")}>
+                      <Volume2 />
+                    </Icon>
+                  </div>
+                </div>
+              </section>
+              <section className="side">
+                <nav>
+                  {panels.map((v, i) => {
+                    const I = icons[i];
+                    return (
+                      <button
+                        key={v}
+                        aria-pressed={panel === v}
+                        onClick={() => {
+                          tab(v);
+                          before(false);
+                        }}
+                      >
+                        <I />
+                        {v}
+                      </button>
+                    );
+                  })}
+                </nav>
+                <div className="inspector" key={panel}>
+                  {panel === "Director" && (
+                    <>
+                      <div className="row">
+                        <h2>Director</h2>
+                        <span className="spacer" />
+                        <small>{p.style.preset}</small>
+                      </div>
+                      {looks(p)}
+                      {p.ordered && (
+                        <small>
+                          Ordered sequence · presets change the look only.
+                        </small>
+                      )}
+                      <div className="row split">
+                        <h3>
+                          Shot {pad(index + 1)} · {s.role}
+                        </h3>
+                        <span className="spacer" />
+                        <button
+                          className={"tiny " + (s.locked ? "on" : "")}
+                          onClick={() =>
+                            patch({
+                              shots: p.shots.map((q) =>
+                                q === s ? { ...q, locked: !q.locked } : q,
+                              ),
+                            })
+                          }
+                        >
+                          {s.locked ? <LockKeyhole /> : <LockKeyholeOpen />}
+                          {s.locked ? "Unlock" : "Lock"}
+                        </button>
+                      </div>
+                      <div className="why">
+                        <div className="row">
+                          <strong>Why this shot?</strong>
+                          <span className="spacer" />
+                          <small>{(s.end - s.start).toFixed(2)}s</small>
+                        </div>
+                        <p>{s.reason}</p>
+                      </div>
+                      <div className="cutActions">
+                        <div className="row">
+                          <button
+                            className="btn"
+                            disabled={s.locked}
+                            onClick={() =>
+                              safe(() =>
+                                commit(
+                                  swap(p, s),
+                                  "Replaced with a sharp alternative",
+                                ),
+                              )
+                            }
+                          >
+                            <Repeat2 />
+                            Swap shot
+                          </button>
+                          <button
+                            className="btn"
+                            disabled={split === undefined || running}
+                            title="Split this shot (S)"
+                            onClick={divide}
+                          >
+                            <Scissors />
+                            Split
+                          </button>
+                        </div>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={snap}
+                            onChange={(e) => snapping(e.target.checked)}
+                          />
+                          Snap to beat
+                        </label>
+                        <small>
+                          {s.locked
+                            ? "Unlock to edit"
+                            : split !== undefined
+                              ? "Cut at " + stamp(split)
+                              : snap
+                                ? "No inner beat available"
+                                : "Move inside the shot"}
+                        </small>
+                      </div>
+                      <details className="trim">
+                        <summary>Source timing · {clip.name}</summary>
+                        <small>
+                          {stamp(s.offset)} —{" "}
+                          {stamp(s.offset + s.end - s.start)}
+                        </small>
+                        {s.locked ? (
+                          <p>Unlock this shot to adjust it.</p>
+                        ) : clip.duration - (s.end - s.start) > 0.01 ? (
+                          <Line
+                            name="Source start (s)"
+                            value={s.offset}
+                            min={0}
+                            step={0.01}
+                            max={clip.duration - (s.end - s.start)}
+                            change={(offset) =>
+                              patch({
+                                shots: p.shots.map((q) =>
+                                  q === s
+                                    ? {
+                                        ...s,
+                                        offset,
+                                        reason:
+                                          "Source adjusted manually. Beat boundaries preserved.",
+                                      }
+                                    : q,
+                                ),
+                              })
+                            }
+                          />
+                        ) : (
+                          <p>The full clip is in use.</p>
+                        )}
+                      </details>
+                      <h3>Story</h3>
+                      <p>{p.logline}</p>
+                      <p>{p.suggestion}</p>
+                      <button
+                        className="tiny"
+                        onClick={() => dialog("Project settings")}
+                      >
+                        Edit film title <ChevronRight />
+                      </button>
+                    </>
+                  )}
+                  {panel === "Style" && (
+                    <>
+                      <div className="row">
+                        <h2>Style DNA</h2>
+                        <span className="spacer" />
+                        <button
+                          className={"tiny " + (raw ? "on" : "")}
+                          onClick={() => {
+                            stop();
+                            before(!raw);
+                          }}
+                        >
+                          <ScanLine />
+                          {raw ? "Show grade" : "See original"}
+                        </button>
+                      </div>
+                      <h3>
+                        {p.style.preset} · {p.style.pace.toFixed(1)}s pacing
+                      </h3>
+                      <div className="palette">
+                        {p.style.palette.map((color, i) => (
+                          <span
+                            title={color}
+                            key={i}
+                            style={{ background: color }}
+                          />
+                        ))}
+                      </div>
+                      <FileButton
+                        label="Match a reference"
+                        accept="image/*,video/*"
+                        choose={([f]) =>
+                          job("Reading reference frames", async () => {
+                            commit(
+                              recut(p, await readStyle(f)),
+                              "Reference applied",
+                            );
+                          })
+                        }
+                      />
+                      <Line
+                        name="Grade strength"
+                        min={0}
+                        max={100}
+                        value={p.style.strength}
+                        change={(strength) => recipe({ strength })}
+                      />
+                      <Line
+                        name="Warmth"
+                        min={-100}
+                        max={100}
+                        value={p.style.warmth}
+                        change={(warmth) => recipe({ warmth })}
+                      />
+                      <Line
+                        name="Contrast"
+                        min={60}
+                        max={160}
+                        value={p.style.contrast}
+                        change={(contrast) => recipe({ contrast })}
+                      />
+                      <Line
+                        name="Grain"
+                        min={0}
+                        max={100}
+                        value={p.style.grain}
+                        change={(grain) => recipe({ grain })}
+                      />
+                      {!p.ordered && (
+                        <Line
+                          name="Target shot length (s)"
+                          min={0.6}
+                          max={5}
+                          step={0.1}
+                          value={p.style.pace}
+                          change={(pace) =>
+                            safe(() => commit(recut(p, { ...p.style, pace })))
+                          }
+                        />
+                      )}
+                      <label>
+                        Transition
+                        <select
+                          value={p.style.transition}
+                          onChange={(e) =>
+                            recipe({
+                              transition: e.target.value as Style["transition"],
+                            })
+                          }
+                        >
+                          <option value="cut">Hard cut</option>
+                          <option value="fade">Frame dissolve</option>
+                          <option value="flash">Flash</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
+                  {panel === "Sound" && (
+                    <>
+                      <h2>Sound & voice</h2>
+                      <div className="why">
+                        <strong>
+                          {p.music.bpm} BPM · {p.music.timing ?? "steady"}
+                        </strong>
+                        <p>
+                          {p.music.confidence === undefined
+                            ? ""
+                            : Math.round(100 * p.music.confidence) +
+                              "% rhythm evidence · "}
+                          Peak at {time(p.music.peak)}
+                        </p>
+                        <div className="sectiontags">
+                          {p.music.sections
+                            .filter((z) => z.start < p.duration)
+                            .map((z) => (
+                              <button
+                                key={z.start}
+                                className="tiny"
+                                onClick={() => jump(z.start)}
+                              >
+                                {z.name}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                      <Line
+                        name="Music volume"
+                        min={0}
+                        max={100}
+                        value={p.volume * 100}
+                        change={(v) => patch({ volume: v / 100 })}
+                      />
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={p.sfx}
+                          onChange={(e) => patch({ sfx: e.target.checked })}
+                        />
+                        Beat effects
+                      </label>
+                      <h3>Narration</h3>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={p.voice}
+                          onChange={(e) => patch({ voice: e.target.checked })}
+                        />
+                        Include voice
+                      </label>
+                      <textarea
+                        aria-label="Voiceover script"
+                        rows={4}
+                        maxLength={700}
+                        value={p.script}
+                        onChange={(e) => patch({ script: e.target.value })}
+                      />
+                      <small>
+                        {recording
+                          ? "Using " + recName
+                          : "English voice · 21 MB on first use. Music ducks under the voice."}
+                      </small>
+                      <FileButton
+                        label="Use recorded voice"
+                        accept="audio/*"
+                        choose={([f]) =>
+                          job("Loading narration", async () => {
+                            record(
+                              await audio().decodeAudioData(
+                                await f.arrayBuffer(),
+                              ),
+                            );
+                            rname(f.name);
+                            patch({ voice: true });
+                          })
+                        }
+                      />
+                      {recording && (
+                        <button
+                          className="tiny"
+                          onClick={() => {
+                            stop();
+                            record(undefined);
+                          }}
+                        >
+                          Use synthetic voice
+                        </button>
+                      )}
+                      <button
+                        className="btn full"
+                        onClick={() => tab("Captions")}
+                      >
+                        <Captions />
+                        Time captions
+                      </button>
+                    </>
+                  )}
+                  {panel === "Captions" && (
+                    <>
+                      <div className="row">
+                        <h2>Captions</h2>
+                        <span className="spacer" />
+                        {p.words.length > 0 && (
+                          <button
+                            className="tiny"
+                            onClick={() =>
+                              document
+                                .querySelector(".cues")
+                                ?.scrollIntoView({ block: "center" })
+                            }
+                          >
+                            Edit words ↓
+                          </button>
+                        )}
+                      </div>
+                      <label>
+                        Script
+                        <textarea
+                          rows={3}
+                          maxLength={700}
+                          value={p.script}
+                          onChange={(e) => patch({ script: e.target.value })}
+                        />
+                      </label>
+                      <button
+                        className="btn full primary"
+                        disabled={!p.script.trim()}
+                        onClick={() =>
+                          job("Timing narration", async () => {
+                            if (p.voice && !recording)
+                              await mix(p, music.current!);
+                            patch({
+                              words: timedWords(p.script, p, recording),
+                            });
+                          })
+                        }
+                      >
+                        Time script to beats
+                      </button>
+                      <small>
+                        Estimates use pauses in narration. Transcribe for spoken
+                        timing.
+                      </small>
+                      <label>
+                        Typeface
+                        <select
+                          value={p.style.font}
+                          onChange={(e) => recipe({ font: e.target.value })}
+                        >
+                          <option>Space Grotesk</option>
+                          <option>Inter</option>
+                        </select>
+                      </label>
+                      <label>
+                        Placement
+                        <select
+                          value={p.style.placement}
+                          onChange={(e) =>
+                            recipe({
+                              placement: e.target.value as Style["placement"],
+                            })
+                          }
+                        >
+                          <option>top</option>
+                          <option>center</option>
+                          <option>bottom</option>
+                        </select>
+                      </label>
+                      <h3>Speech recognition</h3>
+                      <label>
+                        Spoken language
+                        <select
+                          value={from}
+                          onChange={(e) => source(e.target.value)}
+                        >
+                          {langs.map(([k, v]) => (
+                            <option value={k} key={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        className="btn full"
+                        onClick={() =>
+                          job("Preparing audio", async () => {
+                            const buf = p.voice
+                              ? (await mix(p, music.current!, recording)).voice
+                              : await audio().decodeAudioData(
+                                  await (
+                                    await fetch(assets.current[s.clipId].url)
+                                  ).arrayBuffer(),
+                                );
+                            if (!buf)
+                              throw Error(
+                                "Enable a voice or pick a clip with audio.",
+                              );
+                            const region = new OfflineAudioContext(
+                                1,
+                                Math.ceil(
+                                  16000 *
+                                    (p.voice ? p.duration : s.end - s.start),
+                                ),
+                                16000,
+                              ),
+                              node = region.createBufferSource();
+                            node.buffer = buf;
+                            node.connect(region.destination);
+                            node.start(0, p.voice ? 0 : s.offset);
+                            const words = await transcribe(
+                              await region.startRendering(),
+                              wait,
+                              from,
+                            );
+                            if (!words.length)
+                              throw Error("No speech detected.");
+                            patch({
+                              words: p.voice
+                                ? snapWords(words, p)
+                                : replaceShotWords(p, s, words),
+                            });
+                          })
+                        }
+                      >
+                        Transcribe {p.voice ? "voice" : "shot " + (index + 1)} ·
+                        44 MB
+                      </button>
+                      <label>
+                        Translate to
+                        <select
+                          value={to}
+                          onChange={(e) => target(e.target.value)}
+                        >
+                          {langs.map(([k, v]) => (
+                            <option value={k} key={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        className="btn full"
+                        disabled={!p.words.length || from === to}
+                        onClick={() =>
+                          job("Loading translation", async () => {
+                            patch({
+                              words: await translate(p.words, from, to, wait),
+                            });
+                          })
+                        }
+                      >
+                        Translate · ~640 MB
+                      </button>
+                      <small>
+                        Optional models from Hugging Face. Media stays local.
+                        Voice transcription replaces all words. Clip
+                        transcription updates just this shot.
+                      </small>
+                      {p.words.length > 0 && (
+                        <>
+                          <CueEditor
+                            p={p}
+                            t={t}
+                            change={(words) => patch({ words })}
+                            jump={jump}
+                          />
+                          <button
+                            className="tiny"
+                            onClick={() => patch({ words: [] })}
+                          >
+                            Clear captions
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {panel === "Copilot" && (
+                    <>
+                      <h2>Copilot</h2>
+                      <p>
+                        Describe a change in English. Combine up to four edits
+                        with “and”.
+                      </p>
+                      <Proposal
+                        p={p}
+                        t={t}
+                        quick={send}
+                        apply={(n, info) => {
+                          commit(n);
+                          answer(info);
+                        }}
+                      />
+                      <small>
+                        MiniLM · local language matching · ~23 MB on first use
+                        plus runtime. Quick edits apply immediately.
+                      </small>
+                      {feedback && (
+                        <div className="why" role="status">
+                          {feedback}
+                        </div>
+                      )}
+                      <h3>Quick edits</h3>
+                      {[
+                        "Make the intro darker",
+                        "Cut 4 seconds",
+                        "Replace shot " +
+                          (index + 1) +
+                          " with something sharper",
+                        "Make it faster on the chorus",
+                        "Add caption: Above the clouds",
+                      ].map((q) => (
+                        <button
+                          className="prompt"
+                          key={q}
+                          onClick={() => send(q)}
+                        >
+                          {q}
+                          <ArrowUpRight />
+                        </button>
+                      ))}
+                      <small>Undo reverses a whole group of changes.</small>
+                    </>
+                  )}
+                </div>
+              </section>
+            </main>
+            <Timeline p={p} assets={assets.current} t={t} go={jump} />
+          </>
+        )
+      )}
+      <Dialog.Root
+        open={!!modal}
+        onOpenChange={(v) => {
+          if (!v && !busy) open("");
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="overlay" />
+          <Dialog.Content
+            className="dialog"
+            aria-describedby={undefined}
+            onOpenAutoFocus={() => {
+              previousFocus.current = document.activeElement as HTMLElement;
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              if (previousFocus.current?.isConnected)
+                previousFocus.current.focus();
+              else
+                document.querySelector<HTMLButtonElement>(".project")?.focus();
+            }}
+            onPointerDownOutside={(e) => {
+              if (busy) e.preventDefault();
+            }}
+          >
+            <div className="row">
+              <Dialog.Title>{modal}</Dialog.Title>
+              <span className="spacer" />
+              <Dialog.Close className="icon" aria-label="Close">
+                <X />
+              </Dialog.Close>
+            </div>
+            {modal === "Chasing Light · Preview" && (
+              <>
+                <video
+                  src="/demo/preview.mp4"
+                  className="shotfilm"
+                  playsInline
+                  autoPlay
+                  controls
+                  poster="/demo/poster.jpg"
+                  aria-label="Chasing Light sample film"
+                />
+                <div className="row">
+                  <small>Sample edit · 24 seconds</small>
+                  <span className="spacer" />
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      open("");
+                      build(true);
+                    }}
+                  >
+                    Edit these clips <ArrowRight />
+                  </button>
+                </div>
+              </>
+            )}
+            {modal === "New project" && (
+              <>
+                <p>
+                  {p
+                    ? "Creating a new cut replaces your current project. "
+                    : ""}
+                  Drop up to {maxClips} clips and one song (max 100 MB) here, or
+                  choose files below.
+                </p>
+                <div className="drop">
+                  <FileButton
+                    icon={<Film />}
+                    label="Add clips"
+                    multiple
+                    accept="video/*"
+                    choose={collect}
+                  />
+                  <FileButton
+                    icon={<Music2 />}
+                    label="Add song"
+                    accept="audio/*"
+                    choose={([f]) => track(f)}
+                  />
+                </div>
+                {files.length > 0 && (
+                  <div
+                    className="files"
+                    aria-label={`${files.length} selected clips`}
+                  >
+                    {files.map((f, i) => (
+                      <div className="row" key={f.name}>
+                        <span>{f.name}</span>
+                        {ordered && i > 0 && (
+                          <Icon
+                            name={"Move up " + f.name}
+                            go={() => {
+                              const list = [...files];
+                              list.splice(i, 1);
+                              list.splice(i - 1, 0, f);
+                              add(list);
+                            }}
+                          >
+                            <ArrowUp />
+                          </Icon>
+                        )}
+                        <Icon
+                          name={"Remove " + f.name}
+                          go={() => add(files.filter((x) => x !== f))}
+                        >
+                          <X />
+                        </Icon>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {song && (
+                  <small>
+                    <Music2 /> {song.name}
+                  </small>
+                )}
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={ordered}
+                    onChange={(e) => order(e.target.checked)}
+                  />
+                  Keep clip order
+                </label>
+                {ordered ? (
+                  <small>
+                    Uses complete takes in the order shown, up to 3 minutes or
+                    the end of the song. Original clip audio is muted.
+                  </small>
+                ) : (
+                  <>
+                    <div className="row">
+                      <FileButton
+                        label={
+                          ref ? "Change reference" : "Add reference (optional)"
+                        }
+                        accept="video/*,image/*"
+                        choose={([f]) => reference(f)}
+                      />
+                      {ref && (
+                        <Icon
+                          name="Remove reference"
+                          go={() => reference(undefined)}
+                        >
+                          <Trash2 />
+                        </Icon>
+                      )}
+                    </div>
+                    {ref ? <p>Matching {ref.name}</p> : looks()}
+                    <Line
+                      name="Length in seconds · limited by song"
+                      value={length}
+                      min={3}
+                      max={40}
+                      change={limit}
+                    />
+                  </>
+                )}
+                <button
+                  className="btn primary full"
+                  disabled={!files.length || !song || importing}
+                  onClick={() => build()}
+                >
+                  {ordered ? "Assemble sequence" : "Create first cut"}{" "}
+                  <ArrowRight />
+                </button>
+              </>
+            )}
+            {p && s && (
+              <>
+                {modal === "Project settings" && (
+                  <>
+                    <label>
+                      Film title
+                      <input
+                        value={p.title}
+                        maxLength={70}
+                        onChange={(e) => patch({ title: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={p.showTitle}
+                        onChange={(e) => patch({ showTitle: e.target.checked })}
+                      />
+                      Show title at opening
+                    </label>
+                    <label>
+                      Logline
+                      <textarea
+                        value={p.logline}
+                        onChange={(e) => patch({ logline: e.target.value })}
+                      />
+                    </label>
+                    <Line
+                      name="Film length in seconds"
+                      value={p.duration}
+                      min={2}
+                      max={
+                        p.ordered ? p.duration : Math.min(40, p.music.duration)
+                      }
+                      change={(d) => safe(() => commit(recut(p, p.style, d)))}
+                    />
+                    <h3>Save and resume</h3>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={saving}
+                        disabled={!!draft}
+                        onChange={(e) => autosave(e.target.checked)}
+                      />
+                      Autosave plan on this device
+                    </label>
+                    <small>
+                      Stores text and file names locally. No footage or voice
+                      recordings are saved.
+                    </small>
+                    {draft && (
+                      <button className="btn full" onClick={recover}>
+                        Restore draft
+                      </button>
+                    )}
+                    {(draft || saving || readBackup(p)) && (
+                      <button className="tiny" onClick={clearDraft}>
+                        Delete local draft
+                      </button>
+                    )}
+                    <p>
+                      Keep the original files. To resume, load the same clips
+                      and song, then restore your edit plan here. Add a recorded
+                      voice again if needed.
+                    </p>
+                    <button
+                      className="btn full"
+                      onClick={() => save(blob(p), "edit-plan.json")}
+                    >
+                      Save edit plan
+                    </button>
+                    <FileButton
+                      label="Restore edit plan"
+                      accept=".json"
+                      choose={([f]) =>
+                        job("Checking edit plan", async () => {
+                          const { restore } = await import("./restore");
+                          commit(await restore(f, p), "Restored edit plan");
+                          open("");
+                        })
+                      }
+                    />
+                    <button
+                      className="btn full"
+                      onClick={() => open("New project")}
+                    >
+                      <Plus />
+                      New project
+                    </button>
+                    <button
+                      className="btn primary full"
+                      onClick={() => open("")}
+                    >
+                      Done
+                    </button>
+                  </>
+                )}
+                {modal === "Clip details" && detail && (
+                  <>
+                    <img
+                      className="detail"
+                      alt={detail.name}
+                      src={assets.current[detail.id].thumb}
+                    />
+                    <strong>
+                      {detail.name} · {detail.width} × {detail.height}
+                    </strong>
+                    <p>
+                      {detail.tags.join(" · ")} · Score{" "}
+                      {Math.round(detail.score)}/100
+                    </p>
+                    <div className="samples">
+                      {detail.moments.map((m, i) => (
+                        <div className="row" key={i}>
+                          <strong>{m.time.toFixed(1)}s</strong>
+                          <small>
+                            Sharp {Math.round(m.sharpness * 100)} · Light{" "}
+                            {Math.round(m.light * 100)} · Shake{" "}
+                            {Math.round(m.shake * 100)} · {m.direction}
+                          </small>
+                          <b>{Math.round(m.score)}</b>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      className="btn primary full"
+                      disabled={
+                        detail === clip ||
+                        s.locked ||
+                        detail.duration < s.end - s.start - 0.001
+                      }
+                      onClick={() =>
+                        safe(() => {
+                          commit(swap(p, s, detail));
+                          open("");
+                        })
+                      }
+                    >
+                      {detail === clip
+                        ? "Used in this shot"
+                        : s.locked
+                          ? "Unlock shot first"
+                          : detail.duration < s.end - s.start - 0.001
+                            ? "Clip too short"
+                            : "Replace shot " + (index + 1)}
+                    </button>
+                  </>
+                )}
+                {modal === "Cadence Link" && (
+                  <>
+                    <p>
+                      Continue your edit in DaVinci Resolve, Premiere Pro or
+                      After Effects. Keep your original footage for relinking.
+                    </p>
+                    <div className="why">
+                      <strong>Inside the editor package</strong>
+                      <p>
+                        Timeline XML & EDL, beat and section markers, cut list,
+                        plan, style recipe, WAV tracks, subtitle files and
+                        editor scripts.
+                      </p>
+                      <small>
+                        {p.shots.length} shots · {p.words.length} words · 30 fps
+                      </small>
+                    </div>
+                    {!p.words.length && (
+                      <p>
+                        No captions yet. Time your script before exporting to
+                        include words.
+                      </p>
+                    )}
+                    <small>
+                      Offline validation only. Test scripts in a duplicate
+                      project. Read the included instructions before importing.
+                    </small>
+                    <button className="btn full primary" onClick={pack}>
+                      <Download />
+                      Download editor package
+                    </button>
+                    {p.music.name === "Dawn.wav" && (
+                      <button
+                        className="btn full"
+                        onClick={() =>
+                          job("Collecting demo sources", async () => {
+                            const sources: Record<string, Uint8Array> = {};
+                            for (const c of p.clips)
+                              sources[c.name] = new Uint8Array(
+                                await (
+                                  await fetch(assets.current[c.id].url)
+                                ).arrayBuffer(),
+                              );
+                            save(
+                              new Blob([
+                                new Uint8Array(zipSync(sources, { level: 0 })),
+                              ]),
+                              "Cadence-originals.zip",
+                            );
+                          })
+                        }
+                      >
+                        Download demo footage
+                      </button>
+                    )}
+                  </>
+                )}
+                {modal === "Export film" && (
+                  <>
+                    <div className="segments">
+                      {formats.map((f) => (
+                        <button
+                          aria-pressed={p.format === f}
+                          key={f}
+                          onClick={() => patch({ format: f })}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                    <small>
+                      720p · {time(p.duration)} ·{" "}
+                      {precise
+                        ? "Frame by frame at 24 fps."
+                        : "Real-time recording."}{" "}
+                      Keep this tab visible.
+                    </small>
+                    {preciseAvailable && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={precise}
+                          onChange={(e) => quality(e.target.checked)}
+                        />
+                        Encode every frame{" "}
+                        <small>
+                          Slower on large files. Uncheck for real-time
+                          recording.
+                        </small>
+                      </label>
+                    )}
+                    <button
+                      className="btn primary full"
+                      onClick={() => perform(true)}
+                    >
+                      <Download />
+                      Render video
+                    </button>
+                    <button
+                      className="btn full"
+                      onClick={() => perform(true, true)}
+                    >
+                      Render all three formats
+                    </button>
+                    {download && (
+                      <button
+                        className="tiny"
+                        onClick={() => save(download.file, download.name)}
+                      >
+                        Save last render again · {download.name}
+                      </button>
+                    )}
+                    <h3>Project files</h3>
+                    <div className="tiles">
+                      {[
+                        "Edit plan",
+                        "Style recipe",
+                        "How it was made",
+                        "Cadence Link",
+                      ].map((v, i) => (
+                        <button
+                          className="btn"
+                          key={v}
+                          onClick={() =>
+                            [
+                              () => save(blob(p), "edit-plan.json"),
+                              () => save(blob(p.style), "style.json"),
+                              () => save(new Blob([report(p)]), "report.txt"),
+                              () => open("Cadence Link"),
+                            ][i]()
+                          }
+                        >
+                          {v}
+                          <ArrowUpRight />
+                        </button>
+                      ))}
+                    </div>
+                    <h3>Cover from current frame</h3>
+                    <div className="row">
+                      <select
+                        aria-label="Cover title"
+                        value={cover}
+                        onChange={(e) => select(+e.target.value)}
+                      >
+                        {titles.map((v, i) => (
+                          <option key={i} value={i}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                      <button className="btn" onClick={makeCover}>
+                        <Download />
+                        JPG
+                      </button>
+                    </div>
+                    <textarea
+                      aria-label="Post copy"
+                      readOnly
+                      value={social(p)}
+                      rows={4}
+                    />
+                    <button
+                      className="tiny"
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(social(p))
+                          .then(() => notify("Copied post text"))
+                          .catch(() => save(new Blob([social(p)]), "post.txt"))
+                      }
+                    >
+                      <Copy />
+                      Copy post
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      {drag && <div className="drag">Drop clips and music here</div>}
+      {(busy || rendering) && (
+        <div
+          className={"working " + (rendering && !busy ? "record" : "")}
+          role="status"
+        >
+          <div>
+            <LoaderCircle />
+            {rendering && !busy && p && (
+              <progress
+                value={t}
+                max={p.duration}
+                aria-label="Render progress"
+              />
+            )}
+            {busy ||
+              "Rendering " +
+                progress +
+                " · " +
+                time(t) +
+                " / " +
+                time(p!.duration)}
+            {rendering && (
+              <button className="btn" onClick={stop}>
+                Cancel
+              </button>
+            )}
+            {importing && (
+              <button
+                className="btn"
+                disabled={importController.current?.signal.aborted}
+                onClick={() => {
+                  importController.current?.abort();
+                  wait("Stopping import…");
+                }}
+              >
+                Cancel import
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {msg && (
+        <div role="status" className="toast" onClick={() => note("")}>
+          {msg}
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

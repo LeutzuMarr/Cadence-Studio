@@ -1,0 +1,415 @@
+import type { Plan, Shot } from "./types";
+export type Media = { video: HTMLVideoElement; thumb: string; url: string };
+export type Assets = Record<string, Media>;
+let ctx: AudioContext;
+export function audio() {
+  if (!ctx || ctx.state === "closed") ctx = new AudioContext();
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+export function event(el: HTMLMediaElement, name: string, timeout = 14000) {
+  return new Promise<void>((ok, fail) => {
+    const done = (e?: Event) => {
+      clearTimeout(timer);
+      el.removeEventListener(name, done);
+      el.removeEventListener("error", done);
+      e?.type === name
+        ? ok()
+        : fail(
+            Error(
+              "Cannot decode media. Try WebM or H.264 MP4 and a WAV or MP3 track.",
+            ),
+          );
+    };
+    const timer = setTimeout(done, timeout);
+    el.addEventListener(name, done);
+    el.addEventListener("error", done);
+  });
+}
+export async function video(url: string) {
+  const v = document.createElement("video");
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = "auto";
+  const loaded = event(v, "loadeddata");
+  v.src = url;
+  try {
+    await loaded;
+    if (!Number.isFinite(v.duration)) {
+      const end = event(v, "seeked");
+      v.currentTime = 1e9;
+      await end;
+      await seek(v, 0);
+    }
+    if (!Number.isFinite(v.duration) || v.duration < 0.45 || !v.videoWidth)
+      throw Error("Use video clips at least half a second long.");
+    return v;
+  } catch (e) {
+    v.removeAttribute("src");
+    v.load();
+    throw e;
+  }
+}
+export async function seek(v: HTMLVideoElement, t: number) {
+  const pos = Math.max(0, Math.min(v.duration - 0.045, t));
+  if (Math.abs(v.currentTime - pos) < 0.008 && !v.seeking) return;
+  const ready = event(v, "seeked");
+  v.currentTime = pos;
+  await ready;
+}
+export function thumb(v: HTMLVideoElement) {
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = Math.round((320 * v.videoHeight) / v.videoWidth);
+  c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.84);
+}
+export function release(assets: Assets) {
+  Object.values(assets).forEach(({ video: v, url }) => {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    URL.revokeObjectURL(url);
+  });
+}
+export function current(p: Plan, t: number) {
+  return p.shots.find((s) => t < s.end) ?? p.shots.at(-1)!;
+}
+export function size(c: HTMLCanvasElement, p: Plan) {
+  const [w, h] =
+    p.format === "16:9"
+      ? [1280, 720]
+      : p.format === "1:1"
+        ? [720, 720]
+        : [720, 1280];
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+}
+const clamp = (a: number, b: number, x: number) => Math.max(a, Math.min(b, x));
+let grain: HTMLCanvasElement;
+function texture() {
+  if (grain) return grain;
+  grain = document.createElement("canvas");
+  grain.width = grain.height = 192;
+  const g = grain.getContext("2d")!,
+    d = g.createImageData(192, 192);
+  // Same grain plate in preview, cover and rendering, even across sessions.
+  let seed = 0x5ca1ab1e;
+  for (let i = 0; i < d.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = seed >>> 24;
+    d.data[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  return grain;
+}
+// Tristimulus values here are display RGB, intended for creative SDR previews.
+const rgb = (hex: string) =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const average = (a: number[]) => a.reduce((s, n) => s + n, 0) / a.length;
+function tint(
+  g: CanvasRenderingContext2D,
+  palette: string[],
+  source: string,
+  amount: number,
+) {
+  if (!palette.length) return;
+  const colors = palette.map(rgb);
+  const cast = rgb(source);
+  // Limit neutralization to small offsets. A dominant sky should not be turned gray.
+  const neutral = average(cast);
+  const offset = cast.map((a) => clamp(-14, 14, (neutral - a) * 0.22));
+  function tone(a: number[], b: number[], mid: number) {
+    const c = a.map((v, i) => 0.7 * v + 0.3 * b[i]);
+    const l = average(c);
+    return (
+      "rgb(" +
+      c
+        .map((v, i) => Math.round(clamp(0, 255, mid + v - l + offset[i])))
+        .join(",") +
+      ")"
+    );
+  }
+  // Screen deposits the most colour in shadows, multiply in highlights.
+  const n = colors.length;
+  g.globalCompositeOperation = "screen";
+  g.globalAlpha = amount * 0.22;
+  g.fillStyle = tone(colors[0], colors[Math.floor((n - 1) / 3)], 24);
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+  g.globalCompositeOperation = "multiply";
+  g.fillStyle = tone(colors[n - 1], colors[Math.ceil((2 * (n - 1)) / 3)], 238);
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+}
+export function paint(
+  c: HTMLCanvasElement,
+  p: Plan,
+  v: HTMLVideoElement,
+  t: number,
+  s: Shot,
+  raw = false,
+  cover = "",
+  previous?: HTMLCanvasElement,
+) {
+  size(c, p);
+  const g = c.getContext("2d")!,
+    w = c.width,
+    h = c.height,
+    style = p.style,
+    clip = p.clips.find((a) => a.id === s.clipId)!;
+  const scale = Math.max(w / v.videoWidth, h / v.videoHeight),
+    sw = w / scale,
+    sh = h / scale;
+  const mt = s.offset + t - s.start;
+  const moments = clip.moments,
+    b = moments.find((m) => m.time >= mt) ?? moments.at(-1)!,
+    a = moments[Math.max(0, moments.indexOf(b) - 1)];
+  const u = clamp(0, 1, (mt - a.time) / (b.time - a.time || 1));
+  const k = u * u * (3 - 2 * u);
+  const x = clamp(
+      0,
+      v.videoWidth - sw,
+      (a.x * (1 - k) + b.x * k) * v.videoWidth - sw / 2,
+    ),
+    y = clamp(
+      0,
+      v.videoHeight - sh,
+      (a.y * (1 - k) + b.y * k) * v.videoHeight - sh / 2,
+    );
+  const strength = raw ? 0 : style.strength * 0.01;
+  g.save();
+  // One robust exposure baseline per shot prevents abrupt brightness changes
+  // at sample boundaries. A small interpolated term follows gradual changes.
+  const samples = moments
+    .filter((m) => m.time >= s.offset && m.time <= s.offset + s.end - s.start)
+    .map((m) => m.light)
+    .sort((a, b) => a - b);
+  const median = samples.length
+    ? (samples[Math.floor(samples.length / 2)] +
+        samples[Math.floor((samples.length - 1) / 2)]) /
+      2
+    : (a.light + b.light) / 2;
+  const light = 0.8 * median + 0.2 * (a.light * (1 - k) + b.light * k);
+  const bright =
+    (1 + clamp(-0.15, 0.21, (0.48 - light) * 0.56) * strength) *
+    (s.dark && !raw ? 0.65 : 1);
+  if (!raw && (strength || s.dark))
+    g.filter =
+      "contrast(" +
+      (100 + (style.contrast - 100) * strength) +
+      "%) brightness(" +
+      bright +
+      ") saturate(" +
+      (100 + strength * 9) +
+      "%)";
+  g.drawImage(v, x, y, sw, sh, 0, 0, w, h);
+  g.filter = "none";
+  if (strength) {
+    g.globalAlpha = strength * Math.abs(style.warmth) * 0.0023;
+    g.fillStyle = style.warmth > 0 ? "#ff922f" : "#266cba";
+    g.fillRect(0, 0, w, h);
+    tint(g, style.palette, clip.color, strength);
+    if (style.grain) {
+      g.globalCompositeOperation = "overlay";
+      g.globalAlpha = strength * style.grain * 0.0015;
+      g.fillStyle = g.createPattern(texture(), "repeat")!;
+      const frame = Math.floor(24 * t);
+      g.translate(-((frame * 53) % 192), -((frame * 37) % 192));
+      g.fillRect(0, 0, w + 192, h + 192);
+    }
+  }
+  g.restore();
+  if (raw) return;
+  const dt = t - s.start;
+  if (s.start && dt < 0.24 && !cover) {
+    g.save();
+    if (style.transition === "flash") {
+      g.globalAlpha = 0.6 * Math.max(0, 1 - dt / 0.16);
+      g.fillStyle = "white";
+      g.fillRect(0, 0, w, h);
+    }
+    if (style.transition === "fade" && previous) {
+      g.globalAlpha = clamp(0, 1, 1 - dt / 0.24);
+      g.drawImage(previous, 0, 0);
+    }
+    g.restore();
+  }
+  g.save();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const font =
+    '"' + style.font.replace(" Variable", "") + ' Variable", sans-serif';
+  const label =
+    cover || (p.showTitle && t < Math.min(p.duration, 2.6) ? p.title : "");
+  if (label) {
+    g.globalAlpha = cover ? 1 : clamp(0, 1, (2.6 - t) * 4);
+    g.fillStyle = "#0c0b091f";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fffdf6";
+    g.shadowColor = "#161511a0";
+    g.shadowBlur = 15;
+    let fs = Math.min(w * 0.099, 94);
+    do {
+      g.font = "700 " + fs + "px " + font;
+      fs -= 2;
+    } while (g.measureText(label).width > w * 0.88 && fs > 18);
+    g.fillText(label, w / 2, h * 0.49, w * 0.88);
+    g.globalAlpha = 1;
+  }
+  if (!cover) {
+    const i = p.words.findIndex((q) => t >= q.start && t < q.end);
+    if (i >= 0) {
+      const group = p.words.slice(
+        Math.floor(i / 4) * 4,
+        Math.floor(i / 4) * 4 + 4,
+      );
+      const cy =
+        style.placement === "top"
+          ? h * 0.16
+          : style.placement === "center"
+            ? h * (label ? 0.68 : 0.53)
+            : h * 0.82;
+      let fs = w > h ? 46 : 42,
+        tw = 0;
+      do {
+        g.font = "700 " + fs + "px " + font;
+        tw = g.measureText(group.map((q) => q.text).join(" ")).width;
+        fs--;
+      } while (tw > w * 0.88 && fs > 12);
+      g.translate(w / 2, cy);
+      g.scale(Math.min(1, (w * 0.89) / tw), 1);
+      g.textAlign = "left";
+      g.shadowBlur = 0;
+      g.fillStyle = "#111111d9";
+      g.beginPath();
+      g.roundRect(-tw / 2 - 17, -fs * 0.82, tw + 34, fs * 1.6, 12);
+      g.fill();
+      let left = -tw / 2;
+      group.forEach((q) => {
+        g.fillStyle = q === p.words[i] ? "#ffca44" : "white";
+        g.fillText(q.text, left, 0);
+        left += g.measureText(q.text + " ").width;
+      });
+    }
+  }
+  g.restore();
+}
+export async function play(
+  c: HTMLCanvasElement,
+  p: Plan,
+  assets: Assets,
+  buffer: AudioBuffer,
+  start: number,
+  record: boolean,
+  signal: AbortSignal,
+  tick: (t: number) => void,
+) {
+  const ac = audio(),
+    src = ac.createBufferSource();
+  src.buffer = buffer;
+  await ac.resume();
+  let rec: MediaRecorder | undefined,
+    stream: MediaStream | undefined,
+    stopped: Promise<Blob> | undefined;
+  const frames: Blob[] = [];
+  const prev = document.createElement("canvas");
+  size(prev, p);
+  const videos = Object.values(assets).map((a) => a.video);
+  let last: Shot | undefined;
+  const first = current(p, start),
+    v = assets[first.clipId].video;
+  await seek(v, first.offset + start - first.start);
+  if (signal.aborted) return;
+  paint(c, p, v, start, first);
+  if (record) {
+    if (!window.MediaRecorder || !c.captureStream)
+      throw Error("Recording is unavailable. Try desktop Chrome.");
+    const dest = ac.createMediaStreamDestination();
+    src.connect(dest);
+    stream = c.captureStream(30);
+    stream.addTrack(dest.stream.getAudioTracks()[0]);
+    const mimeType = [
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+      "video/mp4",
+    ].find((m) => MediaRecorder.isTypeSupported(m));
+    if (!mimeType) throw Error("No supported recording codec.");
+    rec = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 5_000_000,
+    });
+    const recorder = rec;
+    stopped = new Promise((ok, fail) => {
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) frames.push(e.data);
+      };
+      recorder.onstop = () => ok(new Blob(frames, { type: mimeType }));
+      recorder.onerror = () => fail(Error("Encoding failed."));
+    });
+    rec.start();
+  } else src.connect(ac.destination);
+  const zero = ac.currentTime;
+  src.start(zero, start);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let frame = 0;
+      function stop() {
+        cancelAnimationFrame(frame);
+        resolve();
+      }
+      signal.addEventListener("abort", stop, { once: true });
+      function draw() {
+        try {
+          const t = start + ac.currentTime - zero;
+          if (signal.aborted || t >= p.duration) {
+            stop();
+            return;
+          }
+          const shot = current(p, t),
+            el = assets[shot.clipId].video;
+          if (last !== shot) {
+            if (last) {
+              prev.getContext("2d")!.drawImage(c, 0, 0);
+              assets[last.clipId].video.pause();
+            }
+            const want = shot.offset + t - shot.start;
+            if (Math.abs(el.currentTime - want) > 0.045) el.currentTime = want;
+            el.play().catch((err) => {
+              if (err.name !== "AbortError") reject(err);
+            });
+            const next = p.shots[p.shots.indexOf(shot) + 1];
+            if (next && next.clipId !== shot.clipId)
+              assets[next.clipId].video.currentTime = next.offset;
+            last = shot;
+          } else if (
+            !el.seeking &&
+            Math.abs(el.currentTime - (shot.offset + t - shot.start)) > 0.22
+          )
+            el.currentTime = shot.offset + t - shot.start;
+          if (el.readyState >= 2 && !el.seeking)
+            paint(c, p, el, t, shot, false, "", prev);
+          tick(t);
+          frame = requestAnimationFrame(draw);
+        } catch (err) {
+          reject(err);
+        }
+      }
+      draw();
+    });
+  } finally {
+    src.stop();
+    src.disconnect();
+    videos.forEach((el) => el.pause());
+    if (rec && rec.state !== "inactive") rec.stop();
+    stream?.getTracks().forEach((t) => t.stop());
+  }
+  const result = await stopped;
+  if (!signal.aborted && record && (!result || result.size < 2000))
+    throw Error("Recording was empty. Keep the tab active and retry.");
+  if (!signal.aborted && result?.type.includes("webm")) {
+    const { fixWebmDuration } = await import("@fix-webm-duration/fix");
+    return fixWebmDuration(result, p.duration * 1000, { logger: false });
+  }
+  return signal.aborted ? undefined : result;
+}

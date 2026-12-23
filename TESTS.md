@@ -1,0 +1,168 @@
+# Verification • 23 December 2026
+
+These logs are from the local production build and Chromium. Phone and tablet tests cover the landing screen and import dialog at simulated widths. The film workflow runs on desktop Chromium. Optional model downloads are excluded from the standard audio check. Empty transcript and translation fields in that check do not verify either model. Resolve and Adobe tests exercise mock hosts. The handoff file validated below was downloaded during the presentation recording. Paths in the logs are temporary.
+
+##  CHROMIUM_PATH=/tmp/chromium npm test
+
+~~~text
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> cadence@1.0.0 test
+> playwright test
+
+[WebServer] (node:208) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+[WebServer] (node:221) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker
+
+(node:255) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [Phone] › tests/layout.spec.ts:3:1 › Landing and import dialog fit screen (11.7s)
+(node:354) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 [Tablet] › tests/layout.spec.ts:3:1 › Landing and import dialog fit screen (9.4s)
+(node:453) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [Desktop] › tests/layout.spec.ts:3:1 › Landing and import dialog fit screen (4.0s)
+axe []
+saved link.zip
+saved plan.json
+saved film.webm
+errors []
+  ✓  4 [Desktop] › tests/layout.spec.ts:27:1 › Real-media demo, lock, recut, command, package, captions, recording (3.0m)
+  ✓  5 [Desktop] › tests/layout.spec.ts:99:1 › Picker imports video, music and reference (11.6s)
+  ✓  6 [Desktop] › tests/layout.spec.ts:125:1 › Restore and all three rendered formats (31.1s)
+  ✓  7 [Desktop] › tests/layout.spec.ts:159:1 › Ordered assembly preserves source order and disables opening overlay (4.1s)
+
+  7 passed (4.5m)
+~~~
+
+##  CHROMIUM_PATH=/tmp/chromium node scripts/check-engine.mjs
+
+~~~text
+PASS • seven synthetic tempos, offset, meter, levels
+PASS • hero, style changes, locks, 40s cap, 21 duration/source cases
+~~~
+
+##  node scripts/link_fixture.mjs
+
+~~~text
+Cadence Link OK • 20 files • 3 cuts • 10 markers • 0 words • 120 frames • Resolve dry run passed
+Cadence Link imported 3 cuts and 8 marker frames
+Resolve mock OK • 3 mock audio tracks • 0 subtitle cues
+Adobe mocks OK • 10 Premiere markers • 0 AE text layers
+Cadence Link OK • 20 files • 3 cuts • 10 markers • 2 words • 120 frames • Resolve dry run passed
+Cadence Link imported 3 cuts and 8 marker frames
+Resolve mock OK • 3 mock audio tracks • 2 subtitle cues
+Adobe mocks OK • 10 Premiere markers • 2 AE text layers
+~~~
+
+##  CHROMIUM_PATH=/tmp/chromium node src/sound-check.mjs
+
+~~~text
+vite v8.4.5 building client environment for production...
+transforming...
+✓ 2 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../../tmp/cadence-audio-Lwco0h/assets/speechWorker-CXPYJqR4.js                       22.05 kB
+../../../../tmp/cadence-audio-Lwco0h/assets/subtitleWorker-B6a0ywms.js                    888.28 kB
+../../../../tmp/cadence-audio-Lwco0h/assets/flite-KnSLdzfh.wasm                        21,530.45 kB │ gzip: 14,700.95 kB
+../../../../tmp/cadence-audio-Lwco0h/assets/ort-wasm-simd-threaded.jsep-B0T3yYHD.wasm  21,596.01 kB │ gzip:  5,168.67 kB
+../../../../tmp/cadence-audio-Lwco0h/sound.js                                               4.42 kB │ gzip:      2.14 kB
+
+✓ built in 5.25s
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 3.5s of the 5.2s build (67%).
+
+  total  %build  calls   avg   max  callback
+   2.7s     53%      1  2.7s  2.7s  plugin vite:worker-import-meta-url · transform
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+
+Audio checks passed {
+  peaks: [ 0.4436408281326294, 0.5000110864639282, 0.2737537622451782 ],
+  duration: 6,
+  channels: 2,
+  words: 8,
+  ordered: true,
+  ducked: true,
+  transcript: '',
+  translated: ''
+}
+~~~
+
+##  python3 scripts/validate_link.py ../movie/recorded.zip
+
+~~~text
+Cadence Link OK • 23 files • 11 cuts • 52 markers • 22 words • 720 frames • Resolve dry run passed
+~~~
+
+## npm run build
+~~~text
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> cadence@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.5 building client environment for production...
+transforming...
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 2.6s of the 4.3s build (59%).
+
+  total  %build  calls   avg   max  callback
+   1.5s     34%      1  1.5s  1.5s  plugin vite:asset-import-meta-url · transform
+   1.1s     25%      1  1.1s  1.1s  plugin vite:asset · load
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+
+✓ 3410 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                       0.50 kB │ gzip:      0.31 kB
+dist/assets/space-grotesk-vietnamese-wght-normal-D0rl6rjA.woff2       6.71 kB
+dist/assets/inter-vietnamese-wght-normal-DhWuCktV.woff2              10.30 kB
+dist/assets/inter-greek-ext-wght-normal-B3KD7d9_.woff2               11.33 kB
+dist/assets/inter-cyrillic-wght-normal-2agz58b6.woff2                18.78 kB
+dist/assets/inter-greek-wght-normal-Cya7PFu9.woff2                   18.90 kB
+dist/assets/space-grotesk-latin-ext-wght-normal-D9tNdqV9.woff2       18.94 kB
+dist/assets/speechWorker-CXPYJqR4.js                                 22.05 kB
+dist/assets/space-grotesk-latin-wght-normal-BhU9QXUp.woff2           22.28 kB
+dist/assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2            25.98 kB
+dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2                   48.36 kB
+dist/assets/inter-latin-ext-wght-normal-D1UEuuI2.woff2               85.16 kB
+dist/assets/tfjs-backend-wasm-BIA8cDLW.wasm                         311.12 kB │ gzip:    119.46 kB
+dist/assets/tfjs-backend-wasm-simd-BrM3BlWr.wasm                    424.59 kB │ gzip:    138.54 kB
+dist/assets/tfjs-backend-wasm-threaded-simd-BLCcuiBu.wasm           435.64 kB │ gzip:    143.45 kB
+dist/assets/subtitleWorker-B6a0ywms.js                              888.28 kB
+dist/assets/flite-KnSLdzfh.wasm                                  21,530.45 kB │ gzip: 14,700.95 kB
+dist/assets/ort-wasm-simd-threaded.jsep-B0T3yYHD.wasm            21,596.01 kB │ gzip:  5,168.67 kB
+dist/assets/index-BzGbl8AA.css                                       20.30 kB │ gzip:      6.11 kB
+dist/assets/__vite-browser-external-CiK-FEd4.js                       0.08 kB │ gzip:      0.09 kB
+dist/assets/src-Bb7_1Xzc.js                                          18.83 kB │ gzip:      4.44 kB
+dist/assets/restore-5Crv_R2v.js                                      85.09 kB │ gzip:     24.30 kB
+dist/assets/encode-D29lk4SM.js                                      218.41 kB │ gzip:     56.22 kB
+dist/assets/index-DiqKtAzr.js                                       388.80 kB │ gzip:    130.04 kB
+dist/assets/vision-CcqQ0UHG.js                                      636.42 kB │ gzip:    168.35 kB
+
+✓ built in 10.23s
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+~~~
+
+
+## Release candidate — 23 December, evening
+
+- `npm run build`: PASS (TypeScript + Vite).
+- `node scripts/check-engine.mjs`: PASS (seven synthetic tempos, timing offsets, locked cuts and 21 duration/source cases).
+- `node scripts/check-rhythm.mjs`: PASS (adaptive drifting pulses, right-only and anti-phase stereo, silence fallback, bundled 120 BPM Dawn, story cues).
+- `node scripts/check-recovery.mjs`: PASS (JSON round-trip, renamed source IDs after reordered import, malformed JSON, duplicate source and shot IDs, mismatched dimensions, invalid bounds, whitespace-only captions, split source continuity and repeated unique IDs).
+- `node scripts/link_fixture.mjs`: PASS (22/24 file editor packages validated; Resolve dry run, Resolve mock audio tracks and Adobe mock markers/layers).
+- Existing public Vercel release: verified in an anonymous Chromium cloud browser; landing, Try the demo, 120 BPM, 11-shot initial cut, lock, Energetic 22-shot cut preserving lock, Undo restoring 11 shots, playback and pause. This does not certify the newer local build.
+- Previous-session test log: eight Playwright tests passed on the upgraded version before the ninth manual-split/recovery check was added. Current nine-test attempt could not launch `/usr/bin/chromium`: executable target was absent; official Chromium download returned 403 in this executor. Treat these tests as **blocked by environment**, not passing or evidence of application failure. Re-run all ten (including import-cancel regression) on a machine with Chromium before promotion. Native commercial editors and hardware iOS decoding remain unverified.
+
+A tenth Playwright case was added for cancelling a new import and diagnosing a broken video while preserving the previous open timeline. It is included for the next Chromium run; browser evidence has not yet been collected for this new case.

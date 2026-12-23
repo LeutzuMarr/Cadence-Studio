@@ -1,0 +1,56 @@
+1
+00:00:00,000 --> 00:00:07,000
+These are six separate shots. What you're watching is the first cut that Cadence Studio made from them.
+
+2
+00:00:07,000 --> 00:00:14,000
+Choosing which moment to keep, and where to cut, takes time. Especially when you have a whole trip on your phone.
+
+3
+00:00:14,000 --> 00:00:22,000
+Drop in footage and a song. Or use this original demo. Both run the same analysis inside your browser.
+
+4
+00:00:22,000 --> 00:00:29,000
+Cadence found a pulse of one hundred and twenty beats per minute. Each yellow tick marks a downbeat.
+
+5
+00:00:29,000 --> 00:00:38,000
+A local vision model recognized balloons. Cadence also measures sharpness, exposure, and shake at different moments in each clip.
+
+6
+00:00:38,000 --> 00:00:46,000
+Here, the strongest shot lands on the accent at sixteen seconds. Select any shot to see why it was chosen.
+
+7
+00:00:46,000 --> 00:00:52,000
+I can lock this shot, change the pace, and keep that moment in exactly the same place.
+
+8
+00:00:52,000 --> 00:00:59,000
+Or I can type a command. Watch the timeline shorten by four seconds. One click brings it back.
+
+9
+00:00:59,000 --> 00:01:06,000
+I can borrow colors from a reference, adjust the grade, and compare the result against the original.
+
+10
+00:01:06,000 --> 00:01:15,000
+The same plan carries the narration and the words. Here I'm using estimated timing. Whisper can also transcribe recorded speech.
+
+11
+00:01:15,000 --> 00:01:23,000
+For a vertical post, the crop follows an estimate of the subject's position. I can check the framing before rendering.
+
+12
+00:01:23,000 --> 00:01:34,000
+Cadence Link packages the cut list, subtitles, beat markers, and editor scripts. The package passed offline checks. Native imports still need testing.
+
+13
+00:01:34,000 --> 00:01:41,000
+Finally, the browser records a seven twenty p video with sound. There's no upload of the source footage.
+
+14
+00:01:41,000 --> 00:01:49,000
+Cadence gives you a first cut you can question, change, and finish. Try the demo, then bring your own clips.
+
