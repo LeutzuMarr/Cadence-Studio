@@ -1,5 +1,6 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
 import type { Plan, Word } from "./types";
+import { reviewPlan } from "./review";
 import resolveScript from "../scripts/CadenceResolve.py?raw";
 import prepareScript from "../scripts/prepare_media.py?raw";
 import aeScript from "../scripts/CadenceAE.jsx?raw";
@@ -422,6 +423,7 @@ export function social(p: Plan) {
   ].join("\n");
 }
 export function report(p: Plan) {
+  const review = reviewPlan(p);
   return [
     p.title,
     p.logline,
@@ -453,6 +455,14 @@ export function report(p: Plan) {
       " • effects " +
       (p.sfx ? "on" : "off"),
     "Captions • " + timings(p).length + " words",
+    "Edit review • " +
+      (review.beatAvailable
+        ? `${review.onBeat}/${review.cuts} cuts within 80 ms of an estimated beat`
+        : "No beat grid") +
+      ` • ${review.used}/${review.sources} sources used • ${review.quality === undefined ? "Sampled quality unavailable" : `${review.quality}/100 mean sampled quality (not an aesthetic score)`} • ${review.locked} locked shots`,
+    ...review.findings.map(
+      (f) => `Inspect shot ${pad(f.index + 1)} • ${f.text}`,
+    ),
     "",
     ...p.shots.map((s, i) =>
       [

@@ -4,7 +4,11 @@ David Catrina, solo, Open Innovation, ForgeHacks December 2026. Target ready 27 
 
 Read README.md, PROGRESS.md, RELEASE.md, TESTS.md and DEMO-DAY.md first. Run `npm ci --ignore-scripts`, `npm run test:unit`, `npm run build`, then `npm test` with Chromium. The public repository includes the local model binaries; no secrets or dependencies. After build, use `npm run preview`. Exclude `dist/` from Git.
 
-## Current gates
+## Refinement checkpoint
+
+The forgehacks-polish refinement adds timeline zoom, precise adjacent-cut timing, edit review and localized explicit commands. Targeted Chromium regression, pure checks and build passed; verify the full CI run and deployment before describing this refinement as publicly live.
+
+## Previous release and submission gates
 
 - Public GitHub: https://github.com/LeutzuMarr/Cadence-Studio — full source was squash-merged on `main`, commit `2218f82889b96e4bd563bfe9093337cb8750a443`, 100 source files verified. Release PR #1: https://github.com/LeutzuMarr/Cadence-Studio/pull/1. This is the authoritative code checkpoint, not the older backup archive.
 - Release candidate includes semantic MiniLM, adaptive rhythm, richer vision/grade, dialogue audio and caption tools, autosave, manual split, import cancellation and strict recovery validation. Unit, production build and 10/10 Chromium tests passed: https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51430944250. Import cancellation was fixed in the modal after the first run exposed a problem. Native commercial-editor tests and optional external ASR/translation models remain separate gates.

@@ -12,13 +12,13 @@ On a school trip, everyone films the view. Back home, someone has to find the st
 
 ## What I built
 
-Cadence Studio runs in the browser. Try the included sunrise film, select the strongest moment, lock it and change the style. The pace changes around that decision. The same editable plan drives preview, captions, rendering and a handoff for professional editors.
+Cadence Studio runs in the browser. Try the included sunrise film, select the strongest moment, lock it and change the style. The pace changes around that decision. Creators can zoom in, move a cut without changing the film duration, and inspect measured beat alignment and source coverage in a clickable edit review. The same editable plan drives preview, captions, rendering and a handoff for professional editors.
 
 ## How it works
 
 The music analyzer estimates beats, downbeats and energy changes. Clip analysis runs a pretrained MobileNet locally. It combines object predictions, visual similarity and an estimate of subject location with sampled measurements of sharpness, exposure, movement and shake. The Director searches possible beat intervals, reserves a strong moment for the musical accent and tries to avoid similar shots in succession. Story rules suggest an arc, title and narration.
 
-Style DNA estimates a reference look and cut density. The color pass applies a shared grade with exposure compensation. Copilot uses a quantized MiniLM sentence-embedding model to map English paraphrases to explicit editing tools, shows proposed changes before applying them and supports undo. Direct commands remain available without model inference. The sound mixer supports voice synthesis, recorded narration, music ducking and beat effects. Caption Studio can estimate timings or use optional local Whisper speech recognition and M2M100 translation. The distribution tools reframe and export video, covers and post copy.
+Style DNA estimates a reference look and cut density. The color pass applies a shared grade with exposure compensation. Copilot uses a quantized MiniLM sentence-embedding model to map English paraphrases to explicit editing tools, shows proposed changes before applying them and supports undo. Direct commands remain available without model inference, including explicit Romanian and Italian aliases, precise music levels, aspect ratios and combined edits. The sound mixer supports voice synthesis, recorded narration, music ducking and beat effects. Caption Studio can estimate timings or use optional local Whisper speech recognition and M2M100 translation. The distribution tools reframe and export video, covers and post copy.
 
 Cadence Link takes the same plan into an editor package with XML and EDL timelines, markers, timed words, WAV tracks and scripts for Resolve, Premiere and After Effects. Offline validation and mock hosts check the package. Imports in the commercial editors remain to be tested.
 

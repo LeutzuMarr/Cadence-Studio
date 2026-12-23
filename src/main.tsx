@@ -1,6 +1,13 @@
 import { splitPoint, splitShot } from "./actions";
 import { Scissors } from "lucide-react";
-import { Proposal, CueEditor, backupKey, readBackup } from "./Tools";
+import {
+  Proposal,
+  CueEditor,
+  backupKey,
+  readBackup,
+  CutTiming,
+  EditReview,
+} from "./Tools";
 import { zipSync } from "fflate";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -217,6 +224,15 @@ function Timeline({
   assets: Assets;
   go: (x: number) => void;
 }) {
+  const [zoom, setZoom] = useState(1);
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    const x = (t / p.duration) * el.scrollWidth;
+    if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 8)
+      el.scrollLeft = Math.max(0, x - el.clientWidth / 2);
+  }, [zoom, t, p.duration]);
   const pos = (n: number) => (n / p.duration) * 100 + "%";
   return (
     <section className="timeline" aria-label="Timeline">
@@ -227,6 +243,16 @@ function Timeline({
         </h2>
         <small>{p.shots.length} shots</small>
         <span className="spacer" />
+        <select
+          className="timelineZoom"
+          aria-label="Timeline zoom"
+          value={zoom}
+          onChange={(e) => setZoom(+e.target.value)}
+        >
+          <option value={1}>Fit</option>
+          <option value={2}>2×</option>
+          <option value={4}>4×</option>
+        </select>
         <span className="beat">
           <AudioLines />
           {p.music.bpm} BPM
@@ -240,102 +266,105 @@ function Timeline({
           <Music2 />
           {p.words.length > 0 && <Captions />}
         </aside>
-        <div
-          className="rails"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            go(((e.clientX - r.left) / r.width) * p.duration);
-          }}
-        >
-          <div className="ruler">
-            {Array.from(
-              {
-                length: Math.ceil(
-                  p.duration / Math.max(1, Math.ceil(p.duration / 10)),
-                ),
-              },
-              (_, i) => i * Math.max(1, Math.ceil(p.duration / 10)),
-            ).map((x) => (
-              <span key={x} style={{ left: pos(x) }}>
-                {time(x)}
-              </span>
-            ))}
-          </div>
-          <div className="strip">
-            {p.shots.map((s, i) => (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  go(s.start + 0.001);
-                }}
-                aria-label={"Shot " + pad(i + 1)}
-                title={s.role + " · " + s.reason}
-                key={s.start}
-                style={{
-                  width: pos(s.end - s.start),
-                  backgroundImage: "url(" + assets[s.clipId].thumb + ")",
-                }}
-                className={current(p, t) === s ? "chosen" : ""}
-              >
-                <b>{s.locked ? <LockKeyhole /> : pad(i + 1)}</b>
-              </button>
-            ))}
-          </div>
-          <div className="wave">
-            <svg preserveAspectRatio="none" viewBox="0 0 720 60">
-              {Array.from({ length: 360 }, (_, i) => {
-                const a =
-                  p.music.energy[
-                    Math.floor(
-                      (((i / 360) * p.duration) / p.music.duration) *
-                        p.music.energy.length,
-                    )
-                  ] || 0;
-                const h = 2 + 26 * a;
-                return (
-                  <path
-                    key={i}
-                    d={"M" + 2 * i + " " + (30 - h) + "v" + 2 * h}
-                  />
-                );
-              })}
-            </svg>
-            {p.music.sections
-              .filter((z) => z.start < p.duration)
-              .map((z, i, list) => (
-                <span
-                  key={z.start}
-                  style={{
-                    left: pos(z.start),
-                    width: pos((list[i + 1]?.start ?? p.duration) - z.start),
-                  }}
-                >
-                  {z.name}
-                </span>
-              ))}
-          </div>
-          {p.words.length > 0 && (
-            <div className="wordline">
-              {p.words.map((w, i) => (
-                <span
-                  key={i}
-                  style={{ left: pos(w.start), width: pos(w.end - w.start) }}
-                >
-                  {w.text}
+        <div className="railScroll" ref={scroll}>
+          <div
+            className="rails"
+            style={{ width: `${zoom * 100}%` }}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              go(((e.clientX - r.left) / r.width) * p.duration);
+            }}
+          >
+            <div className="ruler">
+              {Array.from(
+                {
+                  length: Math.ceil(
+                    p.duration / Math.max(1, Math.ceil(p.duration / 10)),
+                  ),
+                },
+                (_, i) => i * Math.max(1, Math.ceil(p.duration / 10)),
+              ).map((x) => (
+                <span key={x} style={{ left: pos(x) }}>
+                  {time(x)}
                 </span>
               ))}
             </div>
-          )}
-          {p.music.beats
-            .filter((b) => b < p.duration)
-            .map((b) => (
-              <i
-                key={b}
-                style={{ left: pos(b) }}
-                className={p.music.downbeats.includes(b) ? "down" : ""}
-              />
-            ))}
-          <div className="head" style={{ left: pos(t) }} />
+            <div className="strip">
+              {p.shots.map((s, i) => (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    go(s.start + 0.001);
+                  }}
+                  aria-label={"Shot " + pad(i + 1)}
+                  title={s.role + " · " + s.reason}
+                  key={s.start}
+                  style={{
+                    width: pos(s.end - s.start),
+                    backgroundImage: "url(" + assets[s.clipId].thumb + ")",
+                  }}
+                  className={current(p, t) === s ? "chosen" : ""}
+                >
+                  <b>{s.locked ? <LockKeyhole /> : pad(i + 1)}</b>
+                </button>
+              ))}
+            </div>
+            <div className="wave">
+              <svg preserveAspectRatio="none" viewBox="0 0 720 60">
+                {Array.from({ length: 360 }, (_, i) => {
+                  const a =
+                    p.music.energy[
+                      Math.floor(
+                        (((i / 360) * p.duration) / p.music.duration) *
+                          p.music.energy.length,
+                      )
+                    ] || 0;
+                  const h = 2 + 26 * a;
+                  return (
+                    <path
+                      key={i}
+                      d={"M" + 2 * i + " " + (30 - h) + "v" + 2 * h}
+                    />
+                  );
+                })}
+              </svg>
+              {p.music.sections
+                .filter((z) => z.start < p.duration)
+                .map((z, i, list) => (
+                  <span
+                    key={z.start}
+                    style={{
+                      left: pos(z.start),
+                      width: pos((list[i + 1]?.start ?? p.duration) - z.start),
+                    }}
+                  >
+                    {z.name}
+                  </span>
+                ))}
+            </div>
+            {p.words.length > 0 && (
+              <div className="wordline">
+                {p.words.map((w, i) => (
+                  <span
+                    key={i}
+                    style={{ left: pos(w.start), width: pos(w.end - w.start) }}
+                  >
+                    {w.text}
+                  </span>
+                ))}
+              </div>
+            )}
+            {p.music.beats
+              .filter((b) => b < p.duration)
+              .map((b) => (
+                <i
+                  key={b}
+                  style={{ left: pos(b) }}
+                  className={p.music.downbeats.includes(b) ? "down" : ""}
+                />
+              ))}
+            <div className="head" style={{ left: pos(t) }} />
+          </div>
         </div>
       </div>
       <input
@@ -1397,6 +1426,23 @@ function App() {
                           <p>The full clip is in use.</p>
                         )}
                       </details>
+                      <CutTiming
+                        p={p}
+                        index={index}
+                        snap={snap}
+                        apply={(next, at) => {
+                          commit(next, "Cut moved to " + stamp(at));
+                          // Keep the selected shot in view even if its boundary moved across the playhead.
+                          const selected = next.shots[index];
+                          tick(
+                            Math.max(
+                              selected.start + 0.001,
+                              Math.min(t, selected.end - 0.001),
+                            ),
+                          );
+                        }}
+                      />
+                      <EditReview p={p} jump={jump} />
                       <h3>Story</h3>
                       <p>{p.logline}</p>
                       <p>{p.suggestion}</p>
@@ -1787,8 +1833,9 @@ function App() {
                     <>
                       <h2>Copilot</h2>
                       <p>
-                        Describe a change in English. Combine up to four edits
-                        with “and”.
+                        Describe a change in English, or use explicit commands
+                        in Romanian or Italian. Combine up to four edits with
+                        “;”.
                       </p>
                       <Proposal
                         p={p}
@@ -1803,6 +1850,16 @@ function App() {
                         MiniLM · local language matching · ~23 MB on first use
                         plus runtime. Quick edits apply immediately.
                       </small>
+                      <details className="trim">
+                        <summary>Command examples</summary>
+                        <p>English: Set music volume to 40%; Format 9:16</p>
+                        <p>Română: Taie 4 secunde; Culori mai calde</p>
+                        <p>Italiano: Volume musica 40%; Taglia 4 secondi</p>
+                        <small>
+                          These commands need no language model. Free-form
+                          semantic matching is English only.
+                        </small>
+                      </details>
                       {feedback && (
                         <div className="why" role="status">
                           {feedback}

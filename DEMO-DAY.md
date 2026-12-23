@@ -8,10 +8,11 @@
 |0:10|Click Try the demo.|Six takes and a song go through the real analysis.|
 |0:30|Press Play, pause and select 05.webm.|Read the sampled scores and the model's label.|
 |0:50|Select the climax at 00:16. Click Lock and Energetic.|The interval stays fixed while surrounding edits change.|
-|1:10|Undo, unlock, then Copilot → Cut 4 seconds.|The timeline is shorter. Undo to restore it.|
-|1:25|Open Style and compare the original. Enable voice in Sound, then Captions → Time script to beats.|Explain that estimated timing works without Whisper.|
-|1:45|Switch to 9:16. Open Cadence Link and download the archive.|Inspect its XML, markers, captions and WAV stems. Describe offline validation accurately.|
-|2:10|Choose Export → Render video.|Use a previously rendered example if encoding takes longer than the slot.|
+|1:10|Undo, unlock. Zoom to 2× and open Cut timing; nudge a boundary. Open Edit review.|Show precise editorial control and measured diagnostics, then undo.|
+|1:25|Copilot: “Volumul muzicii 40%; Formato 9:16”; review and confirm.|Two explicit localized commands produce one reversible edit. MiniLM paraphrases remain English.|
+|1:40|Open Style and compare the original. Enable voice in Sound, then Captions → Time script to beats.|Explain that estimated timing works without Whisper.|
+|2:00|Keep the 9:16 format. Open Cadence Link and download the archive.|Inspect its XML, markers, captions and WAV stems. Describe offline validation accurately.|
+|2:25|Choose Export → Render video.|Use a previously rendered example if encoding takes longer than the slot.|
 
 **Recovery** — If decoding fails, use the bundled demo. If model downloads are blocked, use the script path. If precise encoding is slow, uncheck Encode every frame and keep the tab visible. If a browser blocks a download, use Save last render again. If internet access fails, run an already-built local copy with npm run preview or play the MP4.
 

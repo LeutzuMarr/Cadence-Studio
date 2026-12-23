@@ -1,5 +1,6 @@
 import type { Plan, Shot, Style, Clip } from "./types";
 import { direct, preset } from "./engine.ts";
+import { normalizeEdit } from "./commands.ts";
 export const styles = ["Cinematic", "Travel", "Energetic", "Moody"];
 export function recut(p: Plan, style: Style, duration = p.duration) {
   const locked = p.shots.filter((s) => s.locked);
@@ -71,13 +72,29 @@ export function swap(p: Plan, s: Shot, clip?: Clip) {
   };
 }
 export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
-  const q = text.trim(),
+  const q = normalizeEdit(text),
     l = q.toLowerCase(),
     m = /^(?:(?:add|set|change|put) )?(?:a )?(caption|title|text)\b/i.test(q)
       ? null
       : l.match(/(?:shot|scene)\s*#?(\d+)/);
   const s = m ? p.shots[Number(m[1]) - 1] : shot;
   if (!s) throw Error("Choose a shot from 1 to " + p.shots.length + ".");
+  const volume = l.match(/^set music volume to (\d+(?:\.\d+)?)%$/);
+  if (volume) {
+    const pct = Number(volume[1]);
+    if (!Number.isFinite(pct) || pct > 100)
+      throw Error("Music volume must be between 0 and 100%.");
+    return [
+      { ...p, volume: pct / 100 },
+      `Music level ${Math.round(p.volume * 100)}% → ${pct}%`,
+    ];
+  }
+  const format = l.match(/^format (16:9|9:16|1:1)$/);
+  if (format)
+    return [
+      { ...p, format: format[1] as Plan["format"] },
+      `Reframe ${p.format} → ${format[1]}`,
+    ];
   const caption = q.match(
     /(?:caption|text|title)\s*(?:that says|saying|:|to)?\s+(.+)/i,
   );
@@ -268,6 +285,73 @@ export function splitShot(p: Plan, s: Shot, t: number, snap = true): Plan {
     ...p,
     shots: p.shots.flatMap((q) =>
       q === s ? [{ ...q, end: cut, reason }, other] : [q],
+    ),
+  };
+}
+
+// Roll an existing cut: the movie length, downstream cuts, captions and
+// right-hand source out-point remain unchanged. Both adjacent shots must be
+// unlocked and have enough actual media to reach the new boundary.
+export function cutBounds(p: Plan, index: number) {
+  const left = p.shots[index],
+    right = p.shots[index + 1];
+  if (!left || !right || left.locked || right.locked) return;
+  const clip = p.clips.find((c) => c.id === left.clipId);
+  if (!clip) return;
+  const min = Math.max(
+    left.start + Math.min(0.35, left.end - left.start),
+    right.start - right.offset,
+  );
+  const max = Math.min(
+    right.end - Math.min(0.35, right.end - right.start),
+    left.start + clip.duration - left.offset,
+  );
+  if (max - min < 0.001) return;
+  return { min, max, at: left.end };
+}
+export function nextCut(
+  p: Plan,
+  index: number,
+  direction: -1 | 1,
+  snap: boolean,
+) {
+  const bounds = cutBounds(p, index);
+  if (!bounds) return;
+  const { min, max, at } = bounds;
+  const valid = (t: number) =>
+    t >= min - 1e-8 && t <= max + 1e-8 && direction * (t - at) > 0.001;
+  const target = snap
+    ? p.music.beats.filter(valid).sort((a, b) => direction * (a - b))[0]
+    : Math.max(min, Math.min(max, at + direction * 0.1));
+  return target !== undefined && valid(target) ? target : undefined;
+}
+export function rollCut(p: Plan, index: number, at: number): Plan {
+  const bounds = cutBounds(p, index);
+  if (
+    !bounds ||
+    !Number.isFinite(at) ||
+    at < bounds.min - 1e-8 ||
+    at > bounds.max + 1e-8
+  )
+    throw Error(
+      "Unlock both shots and keep the cut within available source footage.",
+    );
+  if (Math.abs(bounds.at - at) < 0.001) return p;
+  const reason =
+    "Manual roll edit at " + at.toFixed(2) + "s · downstream timing preserved.";
+  return {
+    ...p,
+    shots: p.shots.map((s, i) =>
+      i === index
+        ? { ...s, end: at, reason }
+        : i === index + 1
+          ? {
+              ...s,
+              start: at,
+              offset: Math.max(0, s.offset + at - bounds.at),
+              reason,
+            }
+          : s,
     ),
   };
 }

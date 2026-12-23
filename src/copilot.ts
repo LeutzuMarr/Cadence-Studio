@@ -1,5 +1,6 @@
 import { command, recut, swap } from "./actions";
 import type { Plan, Shot } from "./types";
+import { exactTools, isTextEdit, normalizeEdit } from "./commands";
 let worker: Worker | undefined;
 let idle: number | undefined;
 type Hit = { key: string; score: number; margin: number };
@@ -141,12 +142,18 @@ export async function planEdits(
   signal.throwIfAborted();
   const q = input.trim();
   if (!q || q.length > 320) throw Error("Use 1–320 characters.");
-  const parts =
-    /^(?:add|set|change|put)?\s*(?:a )?(caption|title|text)\b/i.test(q)
-      ? [q]
-      : q.split(/\s*(?:;|,?\s+and(?: then)?\s+|,?\s+then\s+)\s*/i);
+  const parts = isTextEdit(q)
+    ? [q]
+    : q
+        .split(/\s*;\s*/)
+        .flatMap((part) =>
+          isTextEdit(part)
+            ? [part]
+            : part.split(/\s*(?:,?\s+and(?: then)?\s+|,?\s+then\s+)\s*/i),
+        );
   if (parts.length > 4) throw Error("Try up to four changes at a time.");
-  const todo = parts.map((text) => {
+  const todo = parts.map((original) => {
+    const text = normalizeEdit(original);
     if (
       !text ||
       (!/^(?:(?:add|set|change|put) )?(?:a )?(caption|title|text)\b/i.test(
@@ -156,6 +163,10 @@ export async function planEdits(
     )
       throw Error("Describe the change you want in positive terms.");
     const direct =
+      Object.hasOwn(exactTools, text.toLowerCase()) ||
+      /^(?:set music volume to \d+(?:\.\d+)?%|format (?:16:9|9:16|1:1))$/i.test(
+        text,
+      ) ||
       /^(?:(?:add|set|change|put)?\s*(?:a )?(?:caption|title|text)\b|(?:cut|trim|remove|shorten by)\s+\d+(?:\.\d+)?\s*s(?:ec(?:ond)?s?)?$|(?:un)?lock(?: (?:shot|scene)(?: \d+)?)?$|(?:cinematic|travel|energetic|moody)$|(?:replace|swap) (?:shot|scene) \d+(?: with something sharper)?$)/i.test(
         text,
       );
@@ -183,7 +194,10 @@ export async function planEdits(
       : (next.shots.find((x) => t < x.end) ?? next.shots.at(-1));
     if (!s) throw Error("Choose an existing shot.");
     let result: [Plan, string];
-    if (direct) result = command(next, text, s);
+    if (direct)
+      result = exactTools[text.toLowerCase()]
+        ? tool(next, s, exactTools[text.toLowerCase()])
+        : command(next, text, s);
     else {
       const h = hits.shift()!;
       if (h.score < 0.43 || h.margin < 0.025 || h.key === "reject")
