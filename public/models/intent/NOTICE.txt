@@ -1,0 +1,5 @@
+Sentence Transformers all-MiniLM-L6-v2
+Original model https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+Quantized ONNX conversion https://huggingface.co/Xenova/all-MiniLM-L6-v2
+Distributed under Apache License 2.0. See LICENSE.txt in this directory.
+Original converted weights and tokenizer. The local example vectors are derived from Cadence Studio's tool descriptions with this model.
