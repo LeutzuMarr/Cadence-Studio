@@ -2,6 +2,19 @@
 
 These logs are from the local production build and Chromium. Phone and tablet tests cover the landing screen and import dialog at simulated widths. The film workflow runs on desktop Chromium. Optional model downloads are excluded from the standard audio check. Empty transcript and translation fields in that check do not verify either model. Resolve and Adobe tests exercise mock hosts. The handoff file validated below was downloaded during the presentation recording. Paths in the logs are temporary.
 
+## Latest release verification (GitHub Actions)
+
+[Successful run 51430944250](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51430944250), source tree for PR #1 / squash commit `2218f82889b96e4bd563bfe9093337cb8750a443`. The earlier run exposed an inaccessible Cancel import control; it was fixed inside the import dialog. No test was removed or skipped to obtain a pass.
+
+- npm ci, pure rhythm/planner/recovery/Link checks and TypeScript/Vite production build: passed.
+- Chromium / Playwright: **10 passed (1.1m)**. Landing and import layout at desktop, phone and tablet sizes; real demo, lock/recut, commands, narration, captions, video, editor and JSON downloads; picker, reference, ordered assembly, restore and all aspect ratios; actual MiniLM browser inference, word correction and autosave; manual split/undo/redo; import cancellation and corrupt clip reporting.
+- Browser workflow reported `axe []`, `errors []`, `saved link.zip`, `saved plan.json`, `saved film.webm`.
+- Link fixtures: 22/24 files, dry run and mock Resolve/Premiere/After Effects hosts passed. Native imports remain unverified. Optional external speech/translation model end-to-end testing remains unverified.
+
+Production smoke test after the successful run: https://cadence-studio-dc.vercel.app loaded without sign-in, produced 10 shots at 120 BPM, preserved a lock while Energetic generated 20 shots, and Undo restored 10. MiniLM processed a two-part paraphrase, proposed 6 shots, applied on confirmation and Undo restored 10.
+
+The local logs below are historical reference, not the latest release gate.
+
 ##  CHROMIUM_PATH=/tmp/chromium npm test
 
 ~~~text

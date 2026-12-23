@@ -13,28 +13,23 @@ ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. 
 
 - [x] TypeScript/Vite build and pure rhythm/planner/recovery/Link checks on the latest local source.
 - [x] Older public demo smoke-checked without login.
-- [ ] Latest Playwright browser suite, import cancellation and rendering verified on real Chromium. This executor's browser installation was blocked; previous upgrade test log is not a substitute.
-- [ ] Verify and promote latest deploy only after preview passes. Do not replace a stable live build with an untested build.
-- [ ] Public GitHub source commit including README, tests, scripts, demo assets, model notices and lockfile. No credentials, real user footage, `.env`, `node_modules`, `.vercel`, local logs or `dist`.
+- [x] Latest Playwright browser suite: all 10 tests passed on GitHub Actions, including the import cancellation regression, recovery and video rendering. [Run 51430944250](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51430944250).
+- [x] Latest preview built and returned HTTP 200; production deployed from that verified release after all 10 Chromium tests passed. Public smoke test at https://cadence-studio-dc.vercel.app: 120 BPM, 10 shots → lock + Energetic 20 → Undo 10; local MiniLM proposed and applied 6 shots → Undo 10.
+- [x] Public GitHub source published on `main` by [PR #1](https://github.com/LeutzuMarr/Cadence-Studio/pull/1), source commit `2218f82889b96e4bd563bfe9093337cb8750a443`. All 100 source-file hashes matched the reviewed release tree. No credentials, real user footage, `.env`, `node_modules`, `.vercel`, local logs or `dist`.
 - [ ] Optional native verification on Resolve, Premiere, After Effects. Dry-run/mock support is documented, not native certification.
 
-## Publish source if you need to do it locally
+## Reproduce the release locally (publication already completed)
 
-Download the release candidate archive and extract it to a new directory. Clone the **existing** Cadence-Studio repository into a different directory; copy the archive contents (excluding `dist`, `node_modules`, logs, `.git` and temporary files) into the clone, including hidden `.github` and `.gitignore`. Preserve the existing Git history. Configure GitHub credentials using GitHub's normal login flow or GitHub Codespaces, not by sharing credentials in chat.
+Clone the public repository and run the checks below. The release tree is already published; no manual source upload or personal access token is required.
 
 ```sh
 git clone https://github.com/LeutzuMarr/Cadence-Studio.git
 cd Cadence-Studio
-# Copy the extracted release source here, replacing README.md.
 npm ci --ignore-scripts
 npm run test:unit
 npm run build
 npx playwright install --with-deps chromium
 npm test
-git status --short
-git add .
-git commit -m "Release Cadence Studio for ForgeHacks"
-git push origin main
 ```
 
 The archive includes licensed pretrained models; the 23 MB MiniLM binary is under GitHub's ordinary individual-file limit. `tools/model.mjs` verifies its pinned SHA-256. Do not upload the ZIP instead of the source tree as the sole repository content.
