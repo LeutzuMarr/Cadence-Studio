@@ -9,7 +9,12 @@ ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. 
 3. Add a caption, edit a word, and preview the 9:16 crop. Export a small video and the Cadence Link ZIP. Inspect the render and validate the editor package.
 4. Open the project title menu, save an edit plan, then restore it against the same source clips. Opt in to local drafts only if desired.
 
-## Technical acceptance gates
+## 24 December refinement gates
+
+- [x] New pure checks, build and targeted Chromium regression passed (timeline zoom, bounded roll edits, review, combined localized commands).
+- [ ] Full regression suite and public deployment of the refinement: verify CI and production separately.
+
+## Previous technical acceptance gates
 
 - [x] TypeScript/Vite build and pure rhythm/planner/recovery/Link checks on the latest local source.
 - [x] Older public demo smoke-checked without login.

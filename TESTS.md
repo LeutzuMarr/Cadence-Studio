@@ -2,7 +2,11 @@
 
 These logs are from the local production build and Chromium. Phone and tablet tests cover the landing screen and import dialog at simulated widths. The film workflow runs on desktop Chromium. Optional model downloads are excluded from the standard audio check. Empty transcript and translation fields in that check do not verify either model. Resolve and Adobe tests exercise mock hosts. The handoff file validated below was downloaded during the presentation recording. Paths in the logs are temporary.
 
-## Latest release verification (GitHub Actions)
+## 24 December refinement (local)
+
+Pure checks and production build passed. Targeted Playwright regression passed in Chromium: 1/1, 9.2 seconds. It covers timeline zoom, no document overflow at desktop width, lock-aware cut nudging and undo, edit diagnostics, combined Romanian/Italian commands, precise music volume, and format changes. The complete refinement suite and remote deployment are separate gates.
+
+## Previous release verification (GitHub Actions)
 
 [Successful run 51430944250](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51430944250), source tree for PR #1 / squash commit `2218f82889b96e4bd563bfe9093337cb8750a443`. The earlier run exposed an inaccessible Cancel import control; it was fixed inside the import dialog. No test was removed or skipped to obtain a pass.
 
