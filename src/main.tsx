@@ -527,6 +527,7 @@ function App() {
     const ac = audio();
     const ctl = new AbortController();
     importController.current = ctl;
+    note("");
     setImporting(true);
     const sources = demo
       ? Array.from({ length: 6 }, (_, i) => ({
@@ -656,6 +657,10 @@ function App() {
         setImporting(false);
       }
     });
+  }
+  function cancelImport() {
+    importController.current?.abort();
+    wait("Stopping import…");
   }
   function collect(list: File[]) {
     const tracks = list.filter(
@@ -1860,7 +1865,11 @@ function App() {
             <div className="row">
               <Dialog.Title>{modal}</Dialog.Title>
               <span className="spacer" />
-              <Dialog.Close className="icon" aria-label="Close">
+              <Dialog.Close
+                className="icon"
+                aria-label="Close"
+                disabled={!!busy}
+              >
                 <X />
               </Dialog.Close>
             </div>
@@ -1890,118 +1899,137 @@ function App() {
                 </div>
               </>
             )}
-            {modal === "New project" && (
-              <>
-                <p>
-                  {p
-                    ? "Creating a new cut replaces your current project. "
-                    : ""}
-                  Drop up to {maxClips} clips and one song (max 100 MB) here, or
-                  choose files below.
-                </p>
-                <div className="drop">
-                  <FileButton
-                    icon={<Film />}
-                    label="Add clips"
-                    multiple
-                    accept="video/*"
-                    choose={collect}
-                  />
-                  <FileButton
-                    icon={<Music2 />}
-                    label="Add song"
-                    accept="audio/*"
-                    choose={([f]) => track(f)}
-                  />
-                </div>
-                {files.length > 0 && (
-                  <div
-                    className="files"
-                    aria-label={`${files.length} selected clips`}
+            {modal === "New project" &&
+              (importing ? (
+                <>
+                  <p role="status">{busy || "Preparing import…"}</p>
+                  <small>
+                    Your current project stays open until the new cut is ready.
+                  </small>
+                  <button
+                    autoFocus
+                    className="btn full"
+                    disabled={importController.current?.signal.aborted}
+                    onClick={cancelImport}
                   >
-                    {files.map((f, i) => (
-                      <div className="row" key={f.name}>
-                        <span>{f.name}</span>
-                        {ordered && i > 0 && (
+                    Cancel import
+                  </button>
+                </>
+              ) : (
+                <>
+                  {msg && <p role="status">{msg}</p>}
+                  <p>
+                    {p
+                      ? "Creating a new cut replaces your current project. "
+                      : ""}
+                    Drop up to {maxClips} clips and one song (max 100 MB) here,
+                    or choose files below.
+                  </p>
+                  <div className="drop">
+                    <FileButton
+                      icon={<Film />}
+                      label="Add clips"
+                      multiple
+                      accept="video/*"
+                      choose={collect}
+                    />
+                    <FileButton
+                      icon={<Music2 />}
+                      label="Add song"
+                      accept="audio/*"
+                      choose={([f]) => track(f)}
+                    />
+                  </div>
+                  {files.length > 0 && (
+                    <div
+                      className="files"
+                      aria-label={`${files.length} selected clips`}
+                    >
+                      {files.map((f, i) => (
+                        <div className="row" key={f.name}>
+                          <span>{f.name}</span>
+                          {ordered && i > 0 && (
+                            <Icon
+                              name={"Move up " + f.name}
+                              go={() => {
+                                const list = [...files];
+                                list.splice(i, 1);
+                                list.splice(i - 1, 0, f);
+                                add(list);
+                              }}
+                            >
+                              <ArrowUp />
+                            </Icon>
+                          )}
                           <Icon
-                            name={"Move up " + f.name}
-                            go={() => {
-                              const list = [...files];
-                              list.splice(i, 1);
-                              list.splice(i - 1, 0, f);
-                              add(list);
-                            }}
+                            name={"Remove " + f.name}
+                            go={() => add(files.filter((x) => x !== f))}
                           >
-                            <ArrowUp />
+                            <X />
+                          </Icon>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {song && (
+                    <small>
+                      <Music2 /> {song.name}
+                    </small>
+                  )}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={ordered}
+                      onChange={(e) => order(e.target.checked)}
+                    />
+                    Keep clip order
+                  </label>
+                  {ordered ? (
+                    <small>
+                      Uses complete takes in the order shown, up to 3 minutes or
+                      the end of the song. Original clip audio is muted.
+                    </small>
+                  ) : (
+                    <>
+                      <div className="row">
+                        <FileButton
+                          label={
+                            ref
+                              ? "Change reference"
+                              : "Add reference (optional)"
+                          }
+                          accept="video/*,image/*"
+                          choose={([f]) => reference(f)}
+                        />
+                        {ref && (
+                          <Icon
+                            name="Remove reference"
+                            go={() => reference(undefined)}
+                          >
+                            <Trash2 />
                           </Icon>
                         )}
-                        <Icon
-                          name={"Remove " + f.name}
-                          go={() => add(files.filter((x) => x !== f))}
-                        >
-                          <X />
-                        </Icon>
                       </div>
-                    ))}
-                  </div>
-                )}
-                {song && (
-                  <small>
-                    <Music2 /> {song.name}
-                  </small>
-                )}
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={ordered}
-                    onChange={(e) => order(e.target.checked)}
-                  />
-                  Keep clip order
-                </label>
-                {ordered ? (
-                  <small>
-                    Uses complete takes in the order shown, up to 3 minutes or
-                    the end of the song. Original clip audio is muted.
-                  </small>
-                ) : (
-                  <>
-                    <div className="row">
-                      <FileButton
-                        label={
-                          ref ? "Change reference" : "Add reference (optional)"
-                        }
-                        accept="video/*,image/*"
-                        choose={([f]) => reference(f)}
+                      {ref ? <p>Matching {ref.name}</p> : looks()}
+                      <Line
+                        name="Length in seconds · limited by song"
+                        value={length}
+                        min={3}
+                        max={40}
+                        change={limit}
                       />
-                      {ref && (
-                        <Icon
-                          name="Remove reference"
-                          go={() => reference(undefined)}
-                        >
-                          <Trash2 />
-                        </Icon>
-                      )}
-                    </div>
-                    {ref ? <p>Matching {ref.name}</p> : looks()}
-                    <Line
-                      name="Length in seconds · limited by song"
-                      value={length}
-                      min={3}
-                      max={40}
-                      change={limit}
-                    />
-                  </>
-                )}
-                <button
-                  className="btn primary full"
-                  disabled={!files.length || !song || importing}
-                  onClick={() => build()}
-                >
-                  {ordered ? "Assemble sequence" : "Create first cut"}{" "}
-                  <ArrowRight />
-                </button>
-              </>
-            )}
+                    </>
+                  )}
+                  <button
+                    className="btn primary full"
+                    disabled={!files.length || !song || importing}
+                    onClick={() => build()}
+                  >
+                    {ordered ? "Assemble sequence" : "Create first cut"}{" "}
+                    <ArrowRight />
+                  </button>
+                </>
+              ))}
             {p && s && (
               <>
                 {modal === "Project settings" && (
@@ -2331,7 +2359,7 @@ function App() {
         </Dialog.Portal>
       </Dialog.Root>
       {drag && <div className="drag">Drop clips and music here</div>}
-      {(busy || rendering) && (
+      {(busy || rendering) && !(importing && modal === "New project") && (
         <div
           className={"working " + (rendering && !busy ? "record" : "")}
           role="status"
@@ -2361,10 +2389,7 @@ function App() {
               <button
                 className="btn"
                 disabled={importController.current?.signal.aborted}
-                onClick={() => {
-                  importController.current?.abort();
-                  wait("Stopping import…");
-                }}
+                onClick={cancelImport}
               >
                 Cancel import
               </button>
@@ -2372,7 +2397,7 @@ function App() {
           </div>
         </div>
       )}
-      {msg && (
+      {msg && modal !== "New project" && (
         <div role="status" className="toast" onClick={() => note("")}>
           {msg}
         </div>
