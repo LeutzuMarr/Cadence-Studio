@@ -51,3 +51,8 @@ From the source repository, run `node scripts/link_fixture.mjs` to build both fi
 - [Premiere caption track API](https://ppro-scripting.docsforadobe.dev/sequence/sequence/#sequencecreatecaptiontrack)
 - [After Effects layer collections](https://ae-scripting.docsforadobe.dev/layer/layercollection/)
 - [Resolve scripting reference mirror](https://github.com/hybridlabor-api/aos/blob/main/mcps/davinci-resolve-mcp/docs/reference/resolve_scripting_api.txt)
+
+
+## Shot adjustment recipe (24 December)
+
+New packages include `shot-attributes.json` version 1. Each row has the plan shot ID, source clip ID, start/end in seconds, crop mode, normalized start and optional end pose (x/y in 0–1, zoom 1–3), horizontal flip, exposure in EV (-1 to +1) and saturation (0–200%). Missing adjustments are exported as defaults. The validator checks identity and consistency with plan.json. The XML/EDL and mocked Resolve/Adobe imports still carry cuts and markers; they do **not** apply the custom browser crop/keyframes/color automatically. Use the actual browser video output or recreate the recipe in the host. Native compatibility remains unverified.

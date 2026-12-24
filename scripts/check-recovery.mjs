@@ -173,3 +173,136 @@ console.log(
 console.log(
   "PASS • round-trip, swapped source order, malformed JSON, duplicate identifiers, wrong media, timeline bounds, captions and repeatable split IDs",
 );
+
+import {
+  cropRect,
+  poseAt,
+  moveShot,
+  rippleDelete,
+  duplicateShot,
+  editShot,
+} from "../src/shot.ts";
+const frame = {
+  mode: "manual",
+  start: { zoom: 1.5, x: 0, y: 1 },
+  end: { zoom: 3, x: 1, y: 0 },
+  flip: true,
+};
+const tone = { exposure: 0.35, saturation: 66 };
+const tuned = editShot(p, 0, { framing: frame, tone });
+const changed = await restore(file(tuned), p);
+assert.deepEqual(changed.shots[0], tuned.shots[0]);
+await assert.rejects(
+  restore(
+    file({
+      ...tuned,
+      shots: [
+        {
+          ...tuned.shots[0],
+          framing: { ...frame, start: { ...frame.start, zoom: 4 } },
+        },
+        p.shots[1],
+      ],
+    }),
+    p,
+  ),
+  /exported by Cadence Studio/,
+);
+await assert.rejects(
+  restore(
+    file({
+      ...tuned,
+      shots: [
+        { ...tuned.shots[0], tone: { ...tone, saturation: 201 } },
+        p.shots[1],
+      ],
+    }),
+    p,
+  ),
+  /exported by Cadence Studio/,
+);
+const middle = poseAt(tuned.shots[0], 1);
+assert.deepEqual(middle, { zoom: 2.25, x: 0.5, y: 0.5 });
+const crop = cropRect(1920, 1080, 720, 1280, tuned.shots[0], 0, {
+  x: 0.4,
+  y: 0.3,
+});
+assert.equal(crop.x, 0);
+assert.ok(crop.y + crop.sh <= 1080.00001);
+assert.ok(crop.sw / crop.sh === 720 / 1280);
+assert.equal(crop.flip, true);
+const cut = splitShot(tuned, tuned.shots[0], 0.9);
+assert.deepEqual(poseAt(cut.shots[0], 1), middle);
+assert.deepEqual(poseAt(cut.shots[1], 1), middle);
+assert.deepEqual(poseAt(cut.shots[1], 1.5), poseAt(tuned.shots[0], 1.5));
+const uneven = rollCut(tuned, 0, 2.5);
+const moved = moveShot(uneven, 0, 1);
+assert.equal(moved.shots[0].id, "shot-2");
+assert.equal(moved.shots[0].end, 1.5);
+assert.equal(moved.shots[1].start, 1.5);
+assert.deepEqual(moved.shots[1].framing, frame);
+assert.deepEqual(moved.words, p.words);
+assert.equal(moved.shots[1].offset, 1);
+const locked = {
+  ...tuned,
+  shots: [{ ...tuned.shots[0], locked: true }, tuned.shots[1]],
+};
+assert.throws(() => moveShot(locked, 0, 1), /Unlock/);
+assert.throws(() => rippleDelete(locked, 0), /Unlock/);
+assert.throws(() => duplicateShot(locked, 0), /Unlock/);
+assert.throws(() => editShot(locked, 0, { tone }), /Unlock/);
+assert.deepEqual(
+  command(locked, "Make the intro darker", locked.shots[0])[0].shots[0],
+  locked.shots[0],
+);
+const removed = rippleDelete(
+  {
+    ...tuned,
+    words: [
+      { text: "end", start: 1.75, end: 3 },
+      { text: "late", start: 3, end: 3.5 },
+    ],
+  },
+  0,
+);
+assert.equal(removed.duration, 2);
+assert.equal(removed.shots[0].start, 0);
+assert.deepEqual(removed.words, [{ text: "end", start: 1.75, end: 2 }]);
+assert.throws(() => rippleDelete(removed, 0), /half a second/);
+const duplicated = duplicateShot(tuned, 0);
+assert.equal(duplicated.duration, 6);
+assert.equal(duplicated.shots[1].start, 2);
+assert.notEqual(duplicated.shots[1].id, duplicated.shots[0].id);
+assert.deepEqual(duplicated.shots[1].framing, frame);
+assert.deepEqual(duplicated.shots[1].tone, tone);
+assert.throws(
+  () => duplicateShot({ ...tuned, music: { ...p.music, duration: 4 } }, 0),
+  /remaining soundtrack/,
+);
+let seed = 73;
+const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
+let trial = tuned;
+for (let i = 0; i < 80; i++) {
+  const n = trial.shots.length,
+    at = Math.floor(random() * n);
+  const action = Math.floor(random() * 3);
+  if (action === 0 && n > 1) trial = moveShot(trial, at, (at + 1) % n);
+  else if (action === 1 && n > 1) trial = rippleDelete(trial, at);
+  else if (
+    trial.duration + trial.shots[at].end - trial.shots[at].start <=
+    p.music.duration
+  )
+    trial = duplicateShot(trial, at);
+  let t = 0;
+  for (const s of trial.shots) {
+    assert.ok(Math.abs(s.start - t) < 1e-7);
+    assert.ok(s.offset + s.end - s.start <= 6.00001);
+    t = s.end;
+  }
+  assert.ok(Math.abs(t - trial.duration) < 1e-7);
+  assert.equal(new Set(trial.shots.map((s) => s.id)).size, trial.shots.length);
+  await restore(file(trial), p);
+}
+console.log(
+  "PASS • crop bounds, keyframe continuity, lock protection, attribute recovery, ripple/duplicate/reorder and 80 seeded edit sequences",
+);

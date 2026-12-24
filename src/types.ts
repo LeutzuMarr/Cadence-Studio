@@ -44,6 +44,14 @@ export type Style = {
   palette: string[];
   transition: "cut" | "fade" | "flash";
 };
+export type FramePose = { zoom: number; x: number; y: number };
+export type Framing = {
+  mode: "auto" | "manual";
+  start: FramePose;
+  end?: FramePose;
+  flip: boolean;
+};
+export type ShotTone = { exposure: number; saturation: number };
 export type Shot = {
   id: string;
   clipId: string;
@@ -54,6 +62,8 @@ export type Shot = {
   role: string;
   locked: boolean;
   dark?: boolean;
+  framing?: Framing;
+  tone?: ShotTone;
 };
 export type Word = { text: string; start: number; end: number };
 export type Plan = {

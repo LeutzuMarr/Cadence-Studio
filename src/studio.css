@@ -1595,3 +1595,225 @@ nav button:hover,
     display: none;
   }
 }
+
+/* Shot-level tools: the same dark suite, a compact inspector with clear groups. */
+.side nav button {
+  min-width: 0;
+  flex: 1 1 0;
+  padding-inline: 3px;
+}
+.shotControls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.shotHeading {
+  margin-bottom: 0;
+}
+.shotIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--sand-6);
+  border-radius: 8px;
+  background: var(--sand-2);
+}
+.shotIdentity img {
+  width: 82px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.shotIdentity > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.shotIdentity strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.shotSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  margin: 0;
+  width: 100%;
+  min-inline-size: 0;
+  border: 1px solid var(--sand-6);
+  border-radius: 8px;
+}
+.shotSection h3 {
+  margin: 0;
+}
+.shotSection small {
+  line-height: 1.55;
+}
+.shotButtons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.shotButtons .btn,
+.frameBottom .btn {
+  font-size: 11.5px;
+  gap: 5px;
+  padding: 8px 6px;
+  justify-content: center;
+  min-width: 0;
+  white-space: normal;
+}
+.shotButtons .btn svg,
+.frameBottom .btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.shotDelete:not(:disabled) {
+  color: var(--red-11, #ffa3a0);
+}
+.shotField legend {
+  color: var(--sand-12);
+  font-weight: 600;
+  padding: 0 6px;
+  margin-left: -6px;
+}
+.shotField .row {
+  align-items: center;
+}
+.shotFieldLabel {
+  font-size: 12px;
+  flex: 1;
+}
+.shotField select {
+  width: auto;
+  max-width: 60%;
+  font-size: 11px;
+}
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.checkRow input {
+  accent-color: var(--amber-9, #e7b234);
+}
+.poseRail {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.poseRail button {
+  padding: 8px 5px;
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 5px;
+  background: var(--sand-4);
+  font-size: 11px;
+}
+.poseRail button.active {
+  background: #4d3e1a;
+  color: #f5c54c;
+  box-shadow: inset 0 0 0 1px #e6b23c;
+}
+.poseRail i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.poseTrack {
+  display: flex;
+  align-items: center;
+  color: var(--sand-9);
+}
+.poseTrack svg {
+  width: 14px;
+}
+.shotField .adjustLine {
+  margin: 0;
+}
+.shotField:disabled {
+  opacity: 0.62;
+}
+.frameBottom .btn {
+  flex: 1;
+}
+.frameBottom .active {
+  color: #f5c54c;
+  border-color: #ae8b39;
+}
+.strip button.dragSource {
+  opacity: 0.45;
+}
+.strip button.dropTarget {
+  box-shadow:
+    inset 0 0 0 3px #f4c34d,
+    0 0 0 1px #f4c34d;
+}
+.strip button[draggable="true"] {
+  cursor: grab;
+}
+.strip button[draggable="true"]:active {
+  cursor: grabbing;
+}
+@media (max-width: 640px) {
+  .side nav button {
+    font-size: 10px;
+    padding: 9px 2px;
+  }
+  .shotSection {
+    padding: 13px;
+  }
+  .shotButtons .btn,
+  .frameBottom .btn {
+    font-size: 12px;
+    min-height: 40px;
+  }
+}
+.loopShot.active {
+  color: var(--sun);
+  background: #4b3b1b;
+  border-radius: 6px;
+}
+.keyboardGuide {
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+}
+.keyboardGuide summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--sun);
+  cursor: pointer;
+  font-size: 13px;
+}
+.keyboardGuide summary svg {
+  width: 16px;
+  height: 16px;
+}
+.keyboardGuide dl {
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 14px;
+  font-size: 12px;
+}
+.keyboardGuide dt {
+  color: var(--sun);
+  font-weight: 600;
+}
+.keyboardGuide dd {
+  margin: 0;
+}

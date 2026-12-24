@@ -4,6 +4,11 @@ const time = z.number().min(0).max(180.001);
 const name = z.string().max(512);
 const identifier = z.string().min(1).max(512);
 const unique = (values: string[]) => new Set(values).size === values.length;
+const pose = z.object({
+  zoom: z.number().min(1).max(3),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+});
 const data = z.object({
   ordered: z.boolean().optional(),
   clips: z
@@ -53,6 +58,20 @@ const data = z.object({
         reason: z.string().max(2000),
         locked: z.boolean(),
         dark: z.boolean().optional(),
+        framing: z
+          .object({
+            mode: z.enum(["auto", "manual"]),
+            start: pose,
+            end: pose.optional(),
+            flip: z.boolean(),
+          })
+          .optional(),
+        tone: z
+          .object({
+            exposure: z.number().min(-1).max(1),
+            saturation: z.number().min(0).max(200),
+          })
+          .optional(),
       }),
     )
     .min(1)

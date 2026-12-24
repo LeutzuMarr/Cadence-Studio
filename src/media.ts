@@ -1,4 +1,5 @@
 import type { Plan, Shot } from "./types";
+import { cropRect, defaultTone } from "./shot";
 export type Media = { video: HTMLVideoElement; thumb: string; url: string };
 export type Assets = Record<string, Media>;
 let ctx: AudioContext;
@@ -7,12 +8,25 @@ export function audio() {
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
 }
-export function event(el: HTMLMediaElement, name: string, timeout = 14000) {
+export function event(
+  el: HTMLMediaElement,
+  name: string,
+  timeout = 14000,
+  signal?: AbortSignal,
+) {
   return new Promise<void>((ok, fail) => {
-    const done = (e?: Event) => {
+    const cleanup = () => {
       clearTimeout(timer);
       el.removeEventListener(name, done);
       el.removeEventListener("error", done);
+      signal?.removeEventListener("abort", abort);
+    };
+    const abort = () => {
+      cleanup();
+      fail(new DOMException("Media seek cancelled", "AbortError"));
+    };
+    const done = (e?: Event) => {
+      cleanup();
       e?.type === name
         ? ok()
         : fail(
@@ -24,6 +38,8 @@ export function event(el: HTMLMediaElement, name: string, timeout = 14000) {
     const timer = setTimeout(done, timeout);
     el.addEventListener(name, done);
     el.addEventListener("error", done);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
   });
 }
 export async function video(url: string) {
@@ -50,10 +66,15 @@ export async function video(url: string) {
     throw e;
   }
 }
-export async function seek(v: HTMLVideoElement, t: number) {
+export async function seek(
+  v: HTMLVideoElement,
+  t: number,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
   const pos = Math.max(0, Math.min(v.duration - 0.045, t));
   if (Math.abs(v.currentTime - pos) < 0.008 && !v.seeking) return;
-  const ready = event(v, "seeked");
+  const ready = event(v, "seeked", 14000, signal);
   v.currentTime = pos;
   await ready;
 }
@@ -158,25 +179,17 @@ export function paint(
     h = c.height,
     style = p.style,
     clip = p.clips.find((a) => a.id === s.clipId)!;
-  const scale = Math.max(w / v.videoWidth, h / v.videoHeight),
-    sw = w / scale,
-    sh = h / scale;
   const mt = s.offset + t - s.start;
   const moments = clip.moments,
     b = moments.find((m) => m.time >= mt) ?? moments.at(-1)!,
     a = moments[Math.max(0, moments.indexOf(b) - 1)];
   const u = clamp(0, 1, (mt - a.time) / (b.time - a.time || 1));
   const k = u * u * (3 - 2 * u);
-  const x = clamp(
-      0,
-      v.videoWidth - sw,
-      (a.x * (1 - k) + b.x * k) * v.videoWidth - sw / 2,
-    ),
-    y = clamp(
-      0,
-      v.videoHeight - sh,
-      (a.y * (1 - k) + b.y * k) * v.videoHeight - sh / 2,
-    );
+  const crop = cropRect(v.videoWidth, v.videoHeight, w, h, s, t, {
+    x: a.x * (1 - k) + b.x * k,
+    y: a.y * (1 - k) + b.y * k,
+  });
+  const tone = raw ? defaultTone : (s.tone ?? defaultTone);
   const strength = raw ? 0 : style.strength * 0.01;
   g.save();
   // One robust exposure baseline per shot prevents abrupt brightness changes
@@ -193,17 +206,27 @@ export function paint(
   const light = 0.8 * median + 0.2 * (a.light * (1 - k) + b.light * k);
   const bright =
     (1 + clamp(-0.15, 0.21, (0.48 - light) * 0.56) * strength) *
-    (s.dark && !raw ? 0.65 : 1);
-  if (!raw && (strength || s.dark))
+    (s.dark && !raw ? 0.65 : 1) *
+    Math.pow(2, tone.exposure);
+  if (
+    !raw &&
+    (strength || s.dark || tone.exposure !== 0 || tone.saturation !== 100)
+  )
     g.filter =
       "contrast(" +
       (100 + (style.contrast - 100) * strength) +
       "%) brightness(" +
       bright +
       ") saturate(" +
-      (100 + strength * 9) +
+      ((100 + strength * 9) * tone.saturation) / 100 +
       "%)";
-  g.drawImage(v, x, y, sw, sh, 0, 0, w, h);
+  g.save();
+  if (crop.flip) {
+    g.translate(w, 0);
+    g.scale(-1, 1);
+  }
+  g.drawImage(v, crop.x, crop.y, crop.sw, crop.sh, 0, 0, w, h);
+  g.restore();
   g.filter = "none";
   if (strength) {
     g.globalAlpha = strength * Math.abs(style.warmth) * 0.0023;
@@ -304,6 +327,7 @@ export async function play(
   record: boolean,
   signal: AbortSignal,
   tick: (t: number) => void,
+  until = p.duration,
 ) {
   const ac = audio(),
     src = ac.createBufferSource();
@@ -319,7 +343,7 @@ export async function play(
   let last: Shot | undefined;
   const first = current(p, start),
     v = assets[first.clipId].video;
-  await seek(v, first.offset + start - first.start);
+  await seek(v, first.offset + start - first.start, signal);
   if (signal.aborted) return;
   paint(c, p, v, start, first);
   if (record) {
@@ -354,15 +378,20 @@ export async function play(
   try {
     await new Promise<void>((resolve, reject) => {
       let frame = 0;
+      let lastTick = -Infinity;
       function stop() {
         cancelAnimationFrame(frame);
+        signal.removeEventListener("abort", stop);
         resolve();
       }
       signal.addEventListener("abort", stop, { once: true });
       function draw() {
         try {
           const t = start + ac.currentTime - zero;
-          if (signal.aborted || t >= p.duration) {
+          if (
+            signal.aborted ||
+            t >= (record ? p.duration : Math.min(until, p.duration))
+          ) {
             stop();
             return;
           }
@@ -376,7 +405,11 @@ export async function play(
             const want = shot.offset + t - shot.start;
             if (Math.abs(el.currentTime - want) > 0.045) el.currentTime = want;
             el.play().catch((err) => {
-              if (err.name !== "AbortError") reject(err);
+              if (err.name !== "AbortError") {
+                cancelAnimationFrame(frame);
+                signal.removeEventListener("abort", stop);
+                reject(err);
+              }
             });
             const next = p.shots[p.shots.indexOf(shot) + 1];
             if (next && next.clipId !== shot.clipId)
@@ -389,9 +422,14 @@ export async function play(
             el.currentTime = shot.offset + t - shot.start;
           if (el.readyState >= 2 && !el.seeking)
             paint(c, p, el, t, shot, false, "", prev);
-          tick(t);
+          if (t - lastTick >= 1 / 30) {
+            tick(t);
+            lastTick = t;
+          }
           frame = requestAnimationFrame(draw);
         } catch (err) {
+          cancelAnimationFrame(frame);
+          signal.removeEventListener("abort", stop);
           reject(err);
         }
       }

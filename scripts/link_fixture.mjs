@@ -46,6 +46,17 @@ try {
       locked: false,
       role: "Build",
       reason: "Best detail",
+      ...(i === 0
+        ? {
+            framing: {
+              mode: "manual",
+              start: { zoom: 1.2, x: 0.3, y: 0.7 },
+              end: { zoom: 2, x: 0.7, y: 0.3 },
+              flip: true,
+            },
+            tone: { exposure: 0.25, saturation: 75 },
+          }
+        : {}),
     })),
     words: [
       { text: "Începe", start: 0.03, end: 0.44 },
