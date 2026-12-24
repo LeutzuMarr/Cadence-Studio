@@ -1,5 +1,14 @@
 # Verification • 23 December 2026
 
+## Pro shot tools — 24 December
+
+- Pure engine and recovery: passed, including 80 deterministic randomized reorder/ripple/duplicate sequences with valid source out-points, contiguous timings and reopened plans; invalid adjustment values rejected; locked shots protected; a split preserves the continuous animated framing trajectory. Existing engine and music analysis checks passed.
+- Link validator: passed 23/25-file fixtures with normalized shot attributes, 3 cuts, 10 markers, captions optional; Resolve dry run and Resolve/Adobe API mocks passed. Native imports remain untested.
+- TypeScript + Vite production build: passed.
+- Local complete Chromium regression: **12 passed (1.9m)**; covers all previous paths and the new shot-tools workflow: native drag, manual Earlier/Later, ripple, duplicate, locks, canvas changed by crop, animated attributes, copy/paste, Link manifest, selected-shot loop and rapid pause/restart, responsive widths at 820/375 and draft recovery. Automated axe WCAG A/AA scan in new panel returned no violations; page error array empty. Screenshot: [shot tools](docs/shot-tools.png). No native mobile device or commercial NLE was used.
+- The final extended Chromium case passed (27.3s), including a 3-second adjusted 720×1280 VP8/Opus export. The first decoded frame after a real seek and the paused preview had a mean absolute RGBA-channel difference of 1.50/255 on a 24×24 downsample; independent FFmpeg decoding confirmed the file and measured 4.68/255 (different scaler/color conversion). The initial browser test sampled before seeking and saw a blank frame; the decoder test was corrected, not the threshold. Review the remote CI outcome before promoting.
+
+
 These logs are from the local production build and Chromium. Phone and tablet tests cover the landing screen and import dialog at simulated widths. The film workflow runs on desktop Chromium. Optional model downloads are excluded from the standard audio check. Empty transcript and translation fields in that check do not verify either model. Resolve and Adobe tests exercise mock hosts. The handoff file validated below was downloaded during the presentation recording. Paths in the logs are temporary.
 
 ## 24 December refinement (local)

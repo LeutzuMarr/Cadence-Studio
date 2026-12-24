@@ -9,7 +9,15 @@ ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. 
 3. Add a caption, edit a word, and preview the 9:16 crop. Export a small video and the Cadence Link ZIP. Inspect the render and validate the editor package.
 4. Open the project title menu, save an edit plan, then restore it against the same source clips. Opt in to local drafts only if desired.
 
-## 24 December refinement gates
+## Pro editor refinement gates (24 December)
+
+- [x] New pure checks (80 edit sequences, crop and keyframe geometry, locks and saved attributes), Link consistency and production build.
+- [x] Full local Chromium regression 12/12. New Shot inspector checked for keyboard-accessible controls, media-driven preview, drag/ripple/duplicate, Link attributes, loop and draft recovery.
+- [x] Extended browser export parity passed; decoded 720×1280 VP8/Opus output verified independently with FFmpeg.
+- [ ] Verify remote PR CI, compare Git tree and promote only the passing release.
+- [ ] Verify production alias in browser, including Shot controls, video and actual plan persistence.
+
+## Earlier 24 December refinement gates
 
 - [x] New pure checks, build and targeted Chromium regression passed (timeline zoom, bounded roll edits, review, combined localized commands).
 - [x] Full local suite 11/11, independent GitHub Actions [run 51464764523](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51464764523), matching source tree on main and READY production deployment. Public smoke verified the new zoom, roll edit, review and compound commands.
