@@ -34,6 +34,26 @@ In **Copilot**, try “make the camera slowly move closer”, “make the lighti
 
 **Style → Color grading** provides shadows, midtones, highlights, temperature, tint, fade and vignette. Grab a temporary still, check the luma waveform or RGB parade and drag Compare across a paused frame. The scopes sample the displayed preview, including titles. They are approximate SDR diagnostics. The comparison divider stays out of exports. Match exposure replaces the exposure on unlocked shots. Manual framing and sequence order stay intact.
 
+## Direct several shots together
+
+Select a shot and Shift-click the last one in the timeline. On a touch screen use **Select range**, then tap the last shot. With a keyboard, focus a shot and press Shift + Enter to extend. Gold tracks the playhead. Mint marks the range. Escape clears it. In **Shot**, use **Copy** before selecting the destination range, then paste just framing or color. Single-shot controls below the range panel still edit only the active shot.
+
+In **Copilot**, a named target takes precedence over the range. Subsequent picture steps in a request follow that target until another one is specified. The film controls for pacing, style, output format and soundtrack remain global. Use up to four instructions. A semicolon or a line break separates steps. Use quotes around literal text with punctuation.
+
+| Try this request | What to check in Review |
+| --- | --- |
+| Pan right on shots 2–4 and set saturation to 115% | Three shots with a smooth horizontal move and richer color |
+| Luminează cadrele 2 și 4 și panoramează spre dreapta | Shots 2 and 4 only, each with +0.25 EV and a rightward pan |
+| Panoramica a sinistra sulle inquadrature 2 e 5 | The selected pair moves left |
+| Temperature -20 on shot 3; Tint +8 | Two white balance offsets on shot 3 |
+| Tilt up at 6s | The whole shot containing that moment |
+| Caption on shot 2: “Wind and water” | Three words timed over the second shot |
+| Blur background on shots 1–2; Slow zoom in | Local foreground samples and a push-in on each shot |
+
+Use **Before** and **After** to compare individual frames in a shot proposal. Scrub or step through its targets without moving the main playhead. This comparison checks still frames and omits the prior frame of a dissolve. Confirm once or discard. **Quick edits** buttons remain immediate. A locked target stops a batch picture adjustment. Use “all unlocked shots” to deliberately omit locks. Local segmentation is limited to four shots per step. Check the listed targets, especially after free-form English matching. The first and last shot, numbered lists, ranges, same-source shots and times in seconds are supported. The tool cannot infer every phrasing or arbitrary effects.
+
+**Shot → Framing** includes six editable camera moves, a scrub graph, Linear, Ease in, Ease out and Smooth interpolation, and Reverse for the camera move. Source playback direction stays the same. Splitting a move keeps the curve on each side. The resulting segment can show Custom. The moves use a digital crop, so inspect the edges and source resolution. **Shot color** adds temperature and tint offsets to the film grade. Exposure accepts −1 to +1 EV, saturation 0–200%, static zoom 100–300% and shot temperature and tint −100 to +100. [Cadence Link](LINK.md) includes the motion and color recipe for manual finishing.
+
 ## Run locally
 
 Use Node 24, npm and a modern browser. No API keys are needed. Use localhost or HTTPS for WebCodecs.

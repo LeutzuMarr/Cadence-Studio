@@ -60,3 +60,9 @@ New packages include `shot-attributes.json` version 1. Each row has the plan sho
 ## Subject masks and color grading
 
 Masked shots include source-time alpha samples in plan.json and shot-attributes.json. Each sample has an at time in seconds and a Base64 alpha field. Decode it to 4,608 bytes for a 96 × 96 row-major map with two 4-bit values per byte, high nibble first. These silhouettes may reveal shapes from the scene. The thresholds, effect, selected region and feather are editable after restoring the plan. style.json also carries the global grade. Use the rendered movie to preserve browser effects. The desktop scripts import cuts and metadata without recreating the segmentation or color pipeline.
+
+## Motion and shot white balance
+
+The edit plan and shot-attributes.json use the same normalized pose data. For an animated shot, let t be the fraction through the shot, clamped to [0, 1]. If framing.curve is [a, b], progress is `3t(1−t)²a + 3t²(1−t)b + t³`. Otherwise progress is t. Interpolate start and end zoom and position using that progress. Manual x and y describe the fraction of available crop travel. The source is then mirrored if flip is enabled. Splitting a move can create a custom pair of controls.
+
+Add the optional shot tone.temperature and tone.tint offsets to the corresponding film grade values. Clamp each sum to [−100, 100]. The offsets default to zero. These controls describe the browser look. XML, EDL and the supplied editor scripts transfer cuts and supporting data. Recreate picture adjustments manually in a host editor or keep the browser render as reference.

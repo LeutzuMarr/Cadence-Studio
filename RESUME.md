@@ -2,6 +2,12 @@
 
 David Catrina, solo, Open Innovation, ForgeHacks December 2026. Target ready 27 Dec 15:00 Europe/Rome; deadline 18:00 in the brief. Communicate in Romanian. Product and submission are English. Dark minimalist UI, Space Grotesk, Inter, Radix Sand and warm mustard. Client-only architecture, no user media uploads or paid inference keys.
 
+## Shot direction checkpoint (24 December)
+
+Start with public main and open PRs. The verified baseline for this pass was c2552dd, PR #4, [successful Actions run](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51572086983), Vercel READY. This pass is on feat/shot-direction-dec24. Check its merge and deployment status before using any archive. Preserve newer work.
+
+Read README, PROGRESS, RELEASE, TESTS and DEMO-DAY. The new files direction.ts and motion.ts cover target selection and framing tools. Proof.tsx renders individual proposal frames on a dedicated decoder. MotionPanel.tsx displays the same curve as the renderer. Recheck shot range targeting, film vs shot color, false matches, locks, cut continuity and real footage. Keep desktop host tests distinct from mocks. The existing walkthrough covers the core workflow. Leave video publishing and Devpost to explicit owner authorization. On 27 December freeze risky changes and complete final launch verification by 15:00 Europe/Rome.
+
 ## Creative editing checkpoint (24 December)
 
 This batch includes import recovery plus U²-NetP subject masks, color grading, local semantic tools and comparison scopes. The branch is feat/subject-mask-dec24, based on c112889. The earlier connector 403 applied to the integration. The signed-in owner browser permitted branch creation and file uploads. Check the latest main, open PRs, CI and Vercel SHA before continuing. Use the source ZIP only if missing from Git. Read the limitations in README, VISION and LINK. The 125s demo demonstrates the core workflow, not these new tools. Do not publish the video or submit Devpost without explicit permission.

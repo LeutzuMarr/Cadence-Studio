@@ -1,5 +1,15 @@
 # Verification • 23–24 December 2026
 
+## Multi-shot direction and motion · 24 December
+
+- Complete local Chromium regression on the production bundle passed, 16/16 in 3.4 minutes. The separate 20-second export decoded to 480 VP8 frames. Its browser Link ZIP passed validation with 8 cuts, 43 markers and 22 words.
+- Node 24 pure checks and TypeScript/Vite production build passed. Recovery tests include multi-target commands, locked targets, quoted labels, invalid values and a stubbed multi-shot mask detector. Four motion curves were checked at four split points and 101 samples each, including reversal and JSON reload. A browser regression caught a rounding error in the curve label on reversal. The identifier now tolerates floating point noise.
+- Local headless Chromium 158, new Playwright case in tests/direction.spec.ts passed. It uses actual demo WebMs and the local MiniLM worker, a range proposal with a frame comparison, keyboard selection, selective paste, locks, discard, undo/redo, saved JSON, a Link ZIP and encoded output. Automated axe checks passed for the proposal and motion controls. Width checks at 375 and 820 pixels simulate viewports.
+- FFmpeg independently decoded the 1280 × 720 VP8/Opus export. Video had 72 frames at 24 fps. Compared the exported frames at indices 18, 36 and 54 to full-resolution paused RGB previews at 25%, 50% and 75% of the 3-second shot. Mean absolute differences were 7.54, 7.56 and 7.58 on a 0–255 scale for this sample. The browser render uses lossy compression.
+- Separate manual browser harness against the production build imported two 0.96-second derivatives of the original demo takes, 960 × 540 VP8 and 304 × 540 VP9. The Romanian two-shot command ran real local U²-NetP segmentation with five retained samples per shot, added a smooth push-in to both, then timed three caption words over the second shot only. FFmpeg decoded all 47 video frames of the 720 × 1280 VP8/Opus export without errors.
+- Both browser motion and mask Link packages passed offline validation, each with 26 files, one cut and 90 frames on the 30 fps interchange timebase. Resolve dry run and mock Resolve, Premiere and After Effects host checks are separate from native desktop imports, which remain unverified. Optional external ASR and translation models were outside this pass.
+- A synthetic 400-shot Node stress check planned four explicit adjustments in about 11–51 ms across ten local runs. All ten proposed plans restored. This measures planning only and excludes language inference, seeking, UI and rendering.
+
 ## Foreground, color and creative direction · 24 December
 
 - Node 24 pure checks and TypeScript/Vite production build passed. Covered channel limits, neutral curve identity, lock handling, alpha interpolation, source swap, split and JSON recovery. A graded Link fixture now exercises the extra grade field. The initial validator rejected this field. Corrected it to verify the complete recipe against both style and grade.

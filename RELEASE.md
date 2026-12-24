@@ -2,11 +2,19 @@
 
 ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. Aim for 15:00 to leave submission time.
 
+## Shot direction gates (24 December)
+
+- [x] Local Node 24 unit suite, production build and 16 of 16 Chromium cases passed.
+- [x] Baseline PR #4 merged at c2552dd. Checked the matching production deployment and successful GitHub Actions run 51572086983.
+- [x] Inspect a multi-shot proposal, compare Before and After, confirm, then undo. Check locked targets, shot-level temperature and tint, curve reversal and restoration. Verify a real encoded WebM against three preview frames.
+- [ ] For this release, compare the remote branch tree against the locally tested files, check PR CI and verify the merged SHA before production. Verify the public alias and production bundle.
+- [ ] On 27 December by 15:00 Europe/Rome, recheck public access, latest commit, build, real-media playback, export and recovery. Confirm remaining owner submission steps. Keep risky feature work frozen that day.
+
 ## Creative editing gates (24 December)
 
 - [x] Local build, unit suite, 15 Chromium cases, independent masked render decode and Link validation.
 - [x] On the demo, Copilot can propose “Maschează subiectul și zoom in lent; Ton cald”. Inspect Shot → Subject mask and Style → Color grading. Compare while paused. Check the complete shot before relying on an automatic mask.
-- [ ] Verify the final PR tree, remote CI and production deployment against the merged commit. Run a public browser test before announcing availability.
+- [x] PR #4 reached production at c2552dd. The public demo was checked in a browser.
 
 ## What the judge should be able to do
 
