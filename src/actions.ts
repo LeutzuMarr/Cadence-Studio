@@ -1,6 +1,7 @@
 import type { Plan, Shot, Style, Clip } from "./types";
 import { direct, preset } from "./engine.ts";
 import { normalizeEdit } from "./commands.ts";
+import { poseAt } from "./shot.ts";
 export const styles = ["Cinematic", "Travel", "Energetic", "Moody"];
 export function recut(p: Plan, style: Style, duration = p.duration) {
   const locked = p.shots.filter((s) => s.locked);
@@ -158,10 +159,12 @@ export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
       {
         ...p,
         shots: p.shots.map((x) =>
-          x.start < Math.min(4, p.duration * 0.18) ? { ...x, dark: true } : x,
+          !x.locked && x.start < Math.min(4, p.duration * 0.18)
+            ? { ...x, dark: true }
+            : x,
         ),
       },
-      "Lowered opening brightness by 35%.",
+      "Lowered unlocked opening shots’ brightness by 35%.",
     ];
   if (/fast|quicker/.test(l) && /chorus|drop/.test(l)) {
     let count = 0;
@@ -184,9 +187,17 @@ export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
       if (!next) return [x];
       count++;
       return [
-        { ...x, end: b },
         {
           ...x,
+          end: b,
+          ...(x.framing?.end
+            ? { framing: { ...x.framing, end: poseAt(x, b) } }
+            : {}),
+        },
+        {
+          ...x,
+          framing: undefined,
+          tone: undefined,
           start: b,
           id: "beat-" + crypto.randomUUID(),
           clipId: next.id,
@@ -273,8 +284,14 @@ export function splitShot(p: Plan, s: Shot, t: number, snap = true): Plan {
     " at " +
     cut.toFixed(2) +
     "s. Source timing preserved.";
+  const cutPose = s.framing?.end ? poseAt(s, cut) : undefined;
+  const firstFraming =
+    cutPose && s.framing ? { ...s.framing, end: cutPose } : s.framing;
+  const secondFraming =
+    cutPose && s.framing ? { ...s.framing, start: cutPose } : s.framing;
   const other = {
     ...s,
+    ...(secondFraming ? { framing: secondFraming } : {}),
     start: cut,
     offset: s.offset + (cut - s.start),
     id: "manual-" + crypto.randomUUID(),
@@ -284,7 +301,17 @@ export function splitShot(p: Plan, s: Shot, t: number, snap = true): Plan {
   return {
     ...p,
     shots: p.shots.flatMap((q) =>
-      q === s ? [{ ...q, end: cut, reason }, other] : [q],
+      q === s
+        ? [
+            {
+              ...q,
+              end: cut,
+              reason,
+              ...(firstFraming ? { framing: firstFraming } : {}),
+            },
+            other,
+          ]
+        : [q],
     ),
   };
 }

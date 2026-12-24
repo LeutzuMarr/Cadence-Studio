@@ -1,6 +1,7 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
 import type { Plan, Word } from "./types";
 import { reviewPlan } from "./review";
+import { defaultTone, defaultFraming } from "./shot";
 import resolveScript from "../scripts/CadenceResolve.py?raw";
 import prepareScript from "../scripts/prepare_media.py?raw";
 import aeScript from "../scripts/CadenceAE.jsx?raw";
@@ -474,6 +475,11 @@ export function report(p: Plan) {
           s.offset.toFixed(2) +
           "s",
         s.reason,
+        ...(s.framing || s.tone
+          ? [
+              `Shot attributes: ${s.framing?.mode ?? "auto"}, zoom ${s.framing?.start.zoom ?? 1}×${s.framing?.end ? " → " + s.framing.end.zoom + "×" : ""}, ${s.framing?.flip ? "mirrored, " : ""}exposure ${s.tone?.exposure ?? 0} EV, saturation ${s.tone?.saturation ?? 100}%`,
+            ]
+          : []),
       ].join(" • "),
     ),
     "",
@@ -490,6 +496,18 @@ export async function editorPackage(
   const files: Record<string, string> = {
     "plan.json": json(p),
     "style.json": json(p.style),
+    "shot-attributes.json": json({
+      version: 1,
+      note: "Browser crop, pose animation and color recipe. Apply manually in native editors; XML/EDL contain cuts only.",
+      shots: p.shots.map((s) => ({
+        id: s.id,
+        clipId: s.clipId,
+        start: s.start,
+        end: s.end,
+        framing: s.framing ?? defaultFraming,
+        tone: s.tone ?? defaultTone,
+      })),
+    }),
     "conform.json": json(c),
     "how-it-was-made.txt": report(p),
     "social.txt": social(p),
@@ -566,6 +584,7 @@ export async function editorPackage(
             "For linked picture and stereo sound try timeline-mix.xml. Relink mix.wav at package root and the prepared MOV files inside Media. Use timeline.xml and place mix.wav at sequence start if audio tracks do not import as expected. Keep separate stems muted when the master plays.",
           ]
         : []),
+      "Shot framing, motion and color are preserved in plan.json and shot-attributes.json. Native XML/EDL and scripts do not automatically apply these picture adjustments; use the browser render or recreate them in the host.",
       "Host checks are simulated. Test on a duplicate project.",
       instructions,
     ].join("\n\n"),

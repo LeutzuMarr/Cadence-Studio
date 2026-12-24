@@ -1,5 +1,15 @@
 import { splitPoint, splitShot } from "./actions";
-import { Scissors } from "lucide-react";
+import { Scissors, Crop, Keyboard, Repeat } from "lucide-react";
+import { ShotControls, type ShotAttributes } from "./ShotControls";
+import {
+  canMove,
+  moveShot,
+  rippleDelete,
+  rippleReason,
+  duplicateShot,
+  duplicateReason,
+  editShot,
+} from "./shot";
 import {
   Proposal,
   CueEditor,
@@ -10,7 +20,7 @@ import {
 } from "./Tools";
 import { zipSync } from "fflate";
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowUpRight,
@@ -87,9 +97,17 @@ import "./studio.css";
 const formats = ["16:9", "9:16", "1:1"] as const;
 const maxClips = 60;
 const maxAudioBytes = 100 * 1024 * 1024;
-const panels = ["Director", "Style", "Sound", "Captions", "Copilot"] as const;
+const panels = [
+  "Director",
+  "Shot",
+  "Style",
+  "Sound",
+  "Captions",
+  "Copilot",
+] as const;
 const icons = [
   Clapperboard,
+  Crop,
   SlidersHorizontal,
   AudioLines,
   Captions,
@@ -218,13 +236,19 @@ function Timeline({
   t,
   assets,
   go,
+  move,
+  editable,
 }: {
   p: Plan;
   t: number;
   assets: Assets;
   go: (x: number) => void;
+  move: (from: number, to: number) => void;
+  editable: boolean;
 }) {
   const [zoom, setZoom] = useState(1);
+  const [dragShot, setDragShot] = useState<number>();
+  const [dropShot, setDropShot] = useState<number>();
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scroll.current;
@@ -234,6 +258,22 @@ function Timeline({
       el.scrollLeft = Math.max(0, x - el.clientWidth / 2);
   }, [zoom, t, p.duration]);
   const pos = (n: number) => (n / p.duration) * 100 + "%";
+  const selected = current(p, t);
+  const waveform = useMemo(
+    () =>
+      Array.from({ length: 360 }, (_, i) => {
+        const a =
+          p.music.energy[
+            Math.floor(
+              (((i / 360) * p.duration) / p.music.duration) *
+                p.music.energy.length,
+            )
+          ] || 0;
+        const h = 2 + 26 * a;
+        return "M" + 2 * i + " " + (30 - h) + "v" + 2 * h;
+      }).join(" "),
+    [p.music, p.duration],
+  );
   return (
     <section className="timeline" aria-label="Timeline">
       <div className="row tlhead">
@@ -298,12 +338,51 @@ function Timeline({
                   }}
                   aria-label={"Shot " + pad(i + 1)}
                   title={s.role + " · " + s.reason}
-                  key={s.start}
+                  key={s.id}
+                  draggable={editable && !s.locked}
+                  onDragStart={(e) => {
+                    if (!editable || s.locked) {
+                      e.preventDefault();
+                      return;
+                    }
+                    e.stopPropagation();
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData(
+                      "application/x-cadence-shot",
+                      String(i),
+                    );
+                    setDragShot(i);
+                  }}
+                  onDragOver={(e) => {
+                    if (dragShot === undefined) return;
+                    e.stopPropagation();
+                    e.preventDefault();
+                    const allowed = canMove(p, dragShot, i);
+                    e.dataTransfer.dropEffect = allowed ? "move" : "none";
+                    setDropShot(allowed ? i : undefined);
+                  }}
+                  onDragLeave={() => setDropShot(undefined)}
+                  onDragEnd={() => {
+                    setDragShot(undefined);
+                    setDropShot(undefined);
+                  }}
+                  onDrop={(e) => {
+                    if (dragShot === undefined) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (canMove(p, dragShot, i)) move(dragShot, i);
+                    setDragShot(undefined);
+                    setDropShot(undefined);
+                  }}
                   style={{
                     width: pos(s.end - s.start),
                     backgroundImage: "url(" + assets[s.clipId].thumb + ")",
                   }}
-                  className={current(p, t) === s ? "chosen" : ""}
+                  className={
+                    (selected === s ? "chosen" : "") +
+                    (dragShot === i ? " dragSource" : "") +
+                    (dropShot === i ? " dropTarget" : "")
+                  }
                 >
                   <b>{s.locked ? <LockKeyhole /> : pad(i + 1)}</b>
                 </button>
@@ -311,22 +390,7 @@ function Timeline({
             </div>
             <div className="wave">
               <svg preserveAspectRatio="none" viewBox="0 0 720 60">
-                {Array.from({ length: 360 }, (_, i) => {
-                  const a =
-                    p.music.energy[
-                      Math.floor(
-                        (((i / 360) * p.duration) / p.music.duration) *
-                          p.music.energy.length,
-                      )
-                    ] || 0;
-                  const h = 2 + 26 * a;
-                  return (
-                    <path
-                      key={i}
-                      d={"M" + 2 * i + " " + (30 - h) + "v" + 2 * h}
-                    />
-                  );
-                })}
+                <path d={waveform} />
               </svg>
               {p.music.sections
                 .filter((z) => z.start < p.duration)
@@ -406,6 +470,10 @@ function App() {
     [drag, dragging] = useState(false),
     [detail, inspect] = useState<Clip>(),
     [download, ready] = useState<{ file: Blob; name: string }>();
+  const [copied, setCopied] = useState<ShotAttributes>();
+  const [loopShot, setLoopShot] = useState(false);
+  const playGate = useRef<Promise<void> | undefined>(undefined);
+  const editGroup = useRef<{ key: string; at: number } | undefined>(undefined);
   const [dismissed, dismiss] = useState(false);
   const [importing, setImporting] = useState(false);
   const importController = useRef<AbortController>(null);
@@ -468,13 +536,20 @@ function App() {
     stop();
     tick(Math.max(0, Math.min(x, p?.duration ?? 0)));
   }
-  function commit(next: Plan, info = "") {
+  function commit(next: Plan, info = "", group?: string) {
+    if (next === p) return;
+    const now = performance.now();
+    const merge =
+      group &&
+      editGroup.current?.key === group &&
+      now - editGroup.current.at < 750;
+    editGroup.current = group ? { key: group, at: now } : undefined;
     if (p) {
       answer("");
       ready(undefined);
     }
     if (p) {
-      history([...past.slice(-59), p]);
+      if (!merge) history([...past.slice(-59), p]);
       redo([]);
     }
     stop();
@@ -482,16 +557,55 @@ function App() {
     tick((old) => Math.min(old, next.duration - 0.001));
     if (info) notify(info);
   }
-  function patch(d: Partial<Plan>) {
-    if (p) commit({ ...p, ...d });
+  function patch(d: Partial<Plan>, group?: string) {
+    if (p) commit({ ...p, ...d }, "", group);
   }
   function recipe(d: Partial<Style>) {
-    if (p) patch({ style: { ...p.style, ...d } });
+    if (p)
+      patch(
+        { style: { ...p.style, ...d } },
+        "style-" + Object.keys(d).join(","),
+      );
+  }
+  function reorderShot(from: number, to: number) {
+    if (!p) return;
+    safe(() => {
+      const next = moveShot(p, from, to);
+      commit(next, "Moved shot " + pad(from + 1) + " → " + pad(to + 1));
+      tick(next.shots[to].start + 0.001);
+    });
+  }
+  function deleteShot() {
+    if (!p || !s) return;
+    safe(() => {
+      const next = rippleDelete(p, index);
+      commit(next, "Ripple deleted shot " + pad(index + 1));
+      tick(next.shots[Math.min(index, next.shots.length - 1)].start + 0.001);
+    });
+  }
+  function copyShot() {
+    if (!p || !s) return;
+    safe(() => {
+      const next = duplicateShot(p, index);
+      commit(next, "Duplicated shot " + pad(index + 1));
+      tick(next.shots[index + 1].start + 0.001);
+    });
+  }
+  function adjustShot(value: ShotAttributes, label: string, group?: string) {
+    if (!p || !s) return;
+    safe(() =>
+      commit(
+        editShot(p, index, value),
+        group ? "" : label,
+        group ? s.id + "-" + group : undefined,
+      ),
+    );
   }
   function revert(back = true) {
     const list = back ? past : future,
       n = list.at(-1);
     if (!p || !n) return;
+    editGroup.current = undefined;
     stop();
     if (back) {
       redo([...future, p]);
@@ -516,6 +630,7 @@ function App() {
     stop();
     wait(label);
     try {
+      await playGate.current;
       await f();
     } catch (e) {
       fail(e);
@@ -656,6 +771,9 @@ function App() {
         sort(false);
         set(plan);
         history([]);
+        editGroup.current = undefined;
+        setCopied(undefined);
+        setLoopShot(false);
         redo([]);
         open("");
         tab("Director");
@@ -733,9 +851,14 @@ function App() {
     if (!p || !s || !canvas.current || running || rendering || mode.current)
       return;
     let valid = true;
+    const scrub = new AbortController();
     const c = canvas.current,
       v = assets.current[s.clipId].video;
-    seek(v, s.offset + t - s.start)
+    Promise.resolve(playGate.current)
+      .then(() => {
+        if (valid && !mode.current)
+          return seek(v, s.offset + t - s.start, scrub.signal);
+      })
       .then(() => {
         if (valid && !mode.current) paint(c, p, v, t, s, raw);
       })
@@ -744,6 +867,7 @@ function App() {
       });
     return () => {
       valid = false;
+      scrub.abort();
     };
   }, [p, t, running, rendering, raw, s]);
   async function perform(recordFilm = false, all = false) {
@@ -754,6 +878,12 @@ function App() {
     }
     audio();
     before(false);
+    const previous = playGate.current;
+    let done!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      done = resolve;
+    });
+    playGate.current = gate;
     const ctl = new AbortController();
     controller.current = ctl;
     mode.current = true;
@@ -763,12 +893,30 @@ function App() {
       ready(undefined);
     } else run(true);
     try {
+      await previous;
+      if (ctl.signal.aborted) return;
       wait(
         "Mixing audio" + (p.voice && !recording ? " · local voice 21 MB" : ""),
       );
       const sound = await mix(p, music.current, recording);
       if (ctl.signal.aborted) return;
       wait("");
+      if (!recordFilm && loopShot && s) {
+        while (!ctl.signal.aborted) {
+          await play(
+            canvas.current!,
+            p,
+            assets.current,
+            sound.mix,
+            s.start,
+            false,
+            ctl.signal,
+            tick,
+            s.end,
+          );
+        }
+        return;
+      }
       const outputs: Record<string, Uint8Array> = {};
       for (const format of all ? formats : [p.format]) {
         stage(format);
@@ -819,8 +967,10 @@ function App() {
       tick(0);
       if (recordFilm) notify("Render complete. Your film is ready.");
     } catch (e) {
-      fail(e);
+      if (!ctl.signal.aborted) fail(e);
     } finally {
+      done();
+      if (playGate.current === gate) playGate.current = undefined;
       if (controller.current !== ctl) return;
       mode.current = false;
       run(false);
@@ -848,13 +998,49 @@ function App() {
         !running
       )
         divide();
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !running) {
+        if (e.key === "Delete" && !rippleReason(p, index)) {
+          e.preventDefault();
+          deleteShot();
+        }
+        if (e.code === "KeyD" && !duplicateReason(p, index)) {
+          e.preventDefault();
+          copyShot();
+        }
+        if (e.code === "KeyL" && s) {
+          e.preventDefault();
+          commit(
+            {
+              ...p,
+              shots: p.shots.map((q) =>
+                q === s ? { ...q, locked: !q.locked } : q,
+              ),
+            },
+            s.locked ? "Unlocked shot" : "Locked shot",
+          );
+        }
+        if (e.key === "[" && canMove(p, index, index - 1)) {
+          e.preventDefault();
+          reorderShot(index, index - 1);
+        }
+        if (e.key === "]" && canMove(p, index, index + 1)) {
+          e.preventDefault();
+          reorderShot(index, index + 1);
+        }
+      }
       if (e.code === "Space") {
         e.preventDefault();
         void perform();
       }
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
-        jump(t + (e.key === "ArrowRight" ? 1 : -1) * 0.25);
+        jump(
+          t + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 0.25 : 1 / 24),
+        );
+      }
+      if ((e.key === "Home" || e.key === "End") && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        jump(e.key === "Home" ? 0 : p.duration - 0.001);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -972,7 +1158,12 @@ function App() {
       className={p ? "app" : "app landing"}
       onDragOver={(e) => {
         e.preventDefault();
-        if (!busy && !rendering) dragging(true);
+        if (
+          !busy &&
+          !rendering &&
+          Array.from(e.dataTransfer.types).includes("Files")
+        )
+          dragging(true);
       }}
       onDragLeave={(e) => {
         if (!e.relatedTarget) dragging(false);
@@ -980,7 +1171,7 @@ function App() {
       onDrop={(e) => {
         e.preventDefault();
         dragging(false);
-        if (!busy && !rendering) {
+        if (!busy && !rendering && e.dataTransfer.files.length) {
           stop();
           collect([...e.dataTransfer.files]);
         }
@@ -1281,6 +1472,22 @@ function App() {
                     </Icon>
                   </div>
                   <div className="row">
+                    <button
+                      className={"icon loopShot" + (loopShot ? " active" : "")}
+                      aria-label="Loop selected shot"
+                      aria-pressed={loopShot}
+                      title={
+                        loopShot
+                          ? "Loop selected shot on"
+                          : "Loop selected shot"
+                      }
+                      onClick={() => {
+                        stop();
+                        setLoopShot((x) => !x);
+                      }}
+                    >
+                      <Repeat />
+                    </button>
                     <Icon name="Mix sound" go={() => tab("Sound")}>
                       <Volume2 />
                     </Icon>
@@ -1408,18 +1615,21 @@ function App() {
                             step={0.01}
                             max={clip.duration - (s.end - s.start)}
                             change={(offset) =>
-                              patch({
-                                shots: p.shots.map((q) =>
-                                  q === s
-                                    ? {
-                                        ...s,
-                                        offset,
-                                        reason:
-                                          "Source adjusted manually. Beat boundaries preserved.",
-                                      }
-                                    : q,
-                                ),
-                              })
+                              patch(
+                                {
+                                  shots: p.shots.map((q) =>
+                                    q === s
+                                      ? {
+                                          ...s,
+                                          offset,
+                                          reason:
+                                            "Source adjusted manually. Beat boundaries preserved.",
+                                        }
+                                      : q,
+                                  ),
+                                },
+                                s.id + "-source",
+                              )
                             }
                           />
                         ) : (
@@ -1453,6 +1663,30 @@ function App() {
                         Edit film title <ChevronRight />
                       </button>
                     </>
+                  )}
+                  {panel === "Shot" && (
+                    <ShotControls
+                      key={s.id}
+                      p={p}
+                      index={index}
+                      thumb={assets.current[s.clipId].thumb}
+                      select={jump}
+                      adjust={adjustShot}
+                      move={reorderShot}
+                      remove={deleteShot}
+                      duplicate={copyShot}
+                      copied={copied}
+                      copy={() => {
+                        setCopied({ framing: s.framing, tone: s.tone });
+                        notify(
+                          "Shot attributes copied. Select another shot to paste.",
+                        );
+                      }}
+                      paste={() => {
+                        if (copied)
+                          adjustShot(copied, "Pasted shot attributes");
+                      }}
+                    />
                   )}
                   {panel === "Style" && (
                     <>
@@ -1890,7 +2124,14 @@ function App() {
                 </div>
               </section>
             </main>
-            <Timeline p={p} assets={assets.current} t={t} go={jump} />
+            <Timeline
+              p={p}
+              assets={assets.current}
+              t={t}
+              go={jump}
+              move={reorderShot}
+              editable={!running && !busy && !rendering}
+            />
           </>
         )
       )}
@@ -2117,12 +2358,48 @@ function App() {
                     <Line
                       name="Film length in seconds"
                       value={p.duration}
-                      min={2}
+                      min={Math.min(2, p.duration)}
+                      step={0.1}
                       max={
                         p.ordered ? p.duration : Math.min(40, p.music.duration)
                       }
-                      change={(d) => safe(() => commit(recut(p, p.style, d)))}
+                      change={(d) =>
+                        safe(() =>
+                          commit(recut(p, p.style, d), "", "film-length"),
+                        )
+                      }
                     />
+                    <details className="keyboardGuide">
+                      <summary>
+                        <Keyboard /> Keyboard shortcuts
+                      </summary>
+                      <dl>
+                        <dt>Space</dt>
+                        <dd>Play / pause</dd>
+                        <dt>← / →</dt>
+                        <dd>Step by 1/24 s</dd>
+                        <dt>Shift + ← / →</dt>
+                        <dd>Seek 0.25 s</dd>
+                        <dt>Home / End</dt>
+                        <dd>Film start / end</dd>
+                        <dt>S</dt>
+                        <dd>Split at playhead</dd>
+                        <dt>[ / ]</dt>
+                        <dd>Move shot earlier / later</dd>
+                        <dt>D</dt>
+                        <dd>Duplicate shot</dd>
+                        <dt>Delete</dt>
+                        <dd>Ripple delete shot</dd>
+                        <dt>L</dt>
+                        <dd>Toggle shot lock</dd>
+                        <dt>Ctrl / Cmd + Z</dt>
+                        <dd>Undo (Shift for redo)</dd>
+                      </dl>
+                      <small>
+                        Shortcuts are inactive in text fields, dialogs and
+                        during rendering. Locked footage is protected.
+                      </small>
+                    </details>
                     <h3>Save and resume</h3>
                     <label>
                       <input
