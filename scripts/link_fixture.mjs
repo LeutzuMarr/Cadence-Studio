@@ -62,6 +62,7 @@ try {
       { text: "Începe", start: 0.03, end: 0.44 },
       { text: "aici!", start: 0.48, end: 0.86 },
     ],
+    grade: {shadows: -10, midtones: 8, highlights: -12, temperature: 18, tint: 1, vignette: 10, fade: 3},
     style: {
       palette: ["#EDB626"],
       preset: "Cinematic",
