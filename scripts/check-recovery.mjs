@@ -561,3 +561,58 @@ console.log(
     "PASS • motion continuity, reverse, shot white balance, multi-shot direction, locks, quoted labels and atomic failures",
   );
 }
+
+import { timingLimits, timingStep, retime } from "../src/timing.ts";
+{
+  const film = splitShot(p, p.shots[0], 1, false);
+  film.shots[2].offset = 0.5;
+  const original = structuredClone(film);
+  assert.equal(timingStep(film, 1, "Slide", "beat", -1), -0.5);
+  assert.equal(timingStep(film, 1, "Slide", "beat", 1), 0.5);
+  assert.equal(timingStep(film, 1, "Slip", "frame", -1), -1 / 24);
+  assert.equal(timingStep(film, 0, "Slide", "quarter", 1), undefined);
+  assert.equal(timingStep(film, 2, "Slide", "frame", -1), undefined);
+  assert.throws(() => retime(film, 1, "Slide", NaN));
+  assert.throws(() => retime(film, 1, "Slide", -0.501));
+  assert.throws(() => retime(film, 1, "Slide", 1.651));
+  assert.throws(() => retime(film, 1, "Slip", 3.01));
+  assert.throws(() => retime(film, 1, "Slip", -2.01));
+  const changed = (i, patch) => ({
+    ...film,
+    shots: film.shots.map((s, j) => (j === i ? { ...s, ...patch } : s)),
+  });
+  for (const i of [0, 1, 2])
+    assert.throws(() => retime(changed(i, { locked: true }), 1, "Slide", 0.1));
+  assert.throws(() =>
+    retime(changed(1, { mask: { enabled: false } }), 1, "Slip", 0.1),
+  );
+  assert.throws(() => retime(changed(0, { mask: {} }), 1, "Slide", 0.1));
+  assert.throws(() => retime(changed(2, { mask: {} }), 1, "Slide", -0.1));
+  assert.equal(timingLimits(changed(0, { offset: 5 }), 1, "Slide").max, 0);
+  assert.equal(
+    retime(changed(1, { mask: {} }), 1, "Slide", -0.1).shots[1].offset,
+    2,
+  );
+  for (const tool of ["Slip", "Slide"]) {
+    const { min, max } = timingLimits(film, 1, tool);
+    for (let k = 0; k <= 48; k++) {
+      const delta = min + ((max - min) * k) / 48;
+      const next = retime(film, 1, tool, delta);
+      const [a, b, c] = next.shots;
+      assert.equal(a.end, b.start);
+      assert.equal(b.end, c.start);
+      assert.ok(Math.abs(b.end - b.start - 1) < 1e-8);
+      assert.ok(Math.abs(c.offset + c.end - c.start - 2.5) < 1e-8);
+      assert.ok(Math.abs(b.offset - 2 - (tool === "Slip" ? delta : 0)) < 1e-8);
+      assert.ok(Math.abs(b.start - 1 - (tool === "Slide" ? delta : 0)) < 1e-8);
+      assert.equal(next.words, film.words);
+      assert.equal(next.music, film.music);
+      assert.equal(next.duration, film.duration);
+      assert.deepEqual((await restore(file(next), p)).shots, next.shots);
+    }
+  }
+  assert.deepEqual(film, original);
+  console.log(
+    "Precision timing: 98 save/restore cases, both edges, locks, masks and beat steps passed.",
+  );
+}
