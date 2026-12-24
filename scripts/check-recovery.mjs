@@ -306,3 +306,68 @@ for (let i = 0; i < 80; i++) {
 console.log(
   "PASS • crop bounds, keyframe continuity, lock protection, attribute recovery, ripple/duplicate/reorder and 80 seeded edit sequences",
 );
+
+{
+  const { parseMask, packAlpha, unpackAlpha, alphaAt, maskEdit } =
+    await import("../src/mask.ts");
+  const { balance, curves, neutral } = await import("../src/grade.ts");
+  const { creativeIntent, creativeEdit, channelEdit } =
+    await import("../src/creative.ts");
+  const { swap } = await import("../src/actions.ts");
+  const constant = (v) => packAlpha(new Uint8Array(96 * 96).fill(v));
+  const frames = [
+    { at: 1, alpha: constant(0) },
+    { at: 3, alpha: constant(15) },
+  ];
+  const ctl = new AbortController();
+  const [masked] = await maskEdit(
+    p,
+    p.shots[0],
+    parseMask("Maschează subiectul").task,
+    async () => frames,
+    ctl.signal,
+    () => {},
+  );
+  assert.equal(masked.shots[0].mask.subject, false);
+  assert.equal(parseMask("Sfoca lo sfondo").task.subject, false);
+  assert.equal(parseMask("Blur the subject on shot 2").shot, 2);
+  assert.throws(() => parseMask("mask only the face on the left"));
+  const rgba = new Uint8ClampedArray(96 * 96 * 4);
+  alphaAt(masked.shots[0].mask, 2, rgba);
+  assert.equal(rgba[3], 128);
+  assert.equal(unpackAlpha(frames[1])[0], 15);
+  assert.equal(
+    swap(masked, masked.shots[0], clips[1]).shots[0].mask,
+    undefined,
+  );
+  assert.deepEqual(
+    splitShot(masked, masked.shots[0], 1, false).shots[1].mask.frames,
+    frames,
+  );
+  assert.equal(creativeIntent("Uniformizează expunerea"), "match");
+  const [graded] = channelEdit(masked, "highlights -25");
+  assert.equal(graded.grade.highlights, -25);
+  assert.throws(() => channelEdit(p, "fade -1"));
+  const [polished] = creativeEdit(graded, graded.shots[0], "polish");
+  assert.equal(polished.shots[0].mask.frames, frames);
+  for (const curve of curves(neutral))
+    assert.ok(curve.every((v, i) => v === i));
+  const protectedShot = { ...p.shots[0], locked: true };
+  assert.equal(
+    balance({ ...p, shots: [protectedShot] }).shots[0],
+    protectedShot,
+  );
+  const reopen = (q) => restore(new File([JSON.stringify(q)], "plan.json"), p);
+  const reopened = await reopen(graded);
+  assert.deepEqual(reopened.grade, graded.grade);
+  assert.deepEqual(reopened.shots[0].mask, graded.shots[0].mask);
+  const invalid = structuredClone(graded);
+  invalid.shots[0].mask.frames[0].alpha = "***";
+  await assert.rejects(reopen(invalid));
+  await assert.rejects(
+    reopen({ ...graded, grade: { ...neutral, shadows: 150 } }),
+  );
+  console.log(
+    "PASS • creative tools, exposure lock, LUT identity, mask interpolation, split and recovery",
+  );
+}

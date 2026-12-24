@@ -1,3 +1,5 @@
+import { creativeEdit, creativeIntent, channelEdit } from "./creative";
+import { maskEdit, parseMask, type Detector } from "./mask";
 import { command, recut, swap } from "./actions";
 import type { Plan, Shot } from "./types";
 import { exactTools, isTextEdit, normalizeEdit } from "./commands";
@@ -45,6 +47,8 @@ function rank(queries: string[], signal: AbortSignal) {
   });
 }
 function tool(p: Plan, s: Shot, key: string): [Plan, string] {
+  const custom = creativeEdit(p, s, key);
+  if (custom) return custom;
   const pct = (n: number) => Math.round(n * 100) + "%";
   if (key === "softer" || key === "louder") {
     const volume = Math.min(
@@ -95,6 +99,7 @@ function tool(p: Plan, s: Shot, key: string): [Plan, string] {
     next.shots[p.shots.indexOf(s)] = {
       ...s,
       clipId: c.id,
+      mask: undefined,
       offset,
       reason: "Lowest sampled shake among alternative takes · " + c.name,
     };
@@ -138,19 +143,32 @@ export async function planEdits(
   t: number,
   input: string,
   signal: AbortSignal,
+  detect: Detector,
+  progress: (value: string) => void,
 ) {
   signal.throwIfAborted();
   const q = input.trim();
   if (!q || q.length > 320) throw Error("Use 1–320 characters.");
   const parts = isTextEdit(q)
     ? [q]
-    : q
-        .split(/\s*;\s*/)
-        .flatMap((part) =>
-          isTextEdit(part)
-            ? [part]
-            : part.split(/\s*(?:,?\s+and(?: then)?\s+|,?\s+then\s+)\s*/i),
-        );
+    : q.split(/\s*;\s*/).flatMap((part) =>
+        isTextEdit(part)
+          ? [part]
+          : part
+              .replace(/black and white/gi, "monochrome")
+              .replace(/clean(?:,)? and cinematic/gi, "clean cinematic")
+              .replace(
+                /clean balanced and cinematic/gi,
+                "clean balanced cinematic",
+              )
+              .replace(
+                /(mask (?:the )?subject|mascheaza subiectul|maschera il soggetto) (?:and|si|și|e) (blur (?:the )?background|blureaza fundalul|sfoca lo sfondo)/gi,
+                "Blur background",
+              )
+              .split(
+                /(?:,\s+(?!(?:and|then|și|si|apoi)\s)|,?\s+(?:and(?: then)?|then|si|și|apoi|e poi)\s+)/i,
+              ),
+      );
   if (parts.length > 4) throw Error("Try up to four changes at a time.");
   const todo = parts.map((original) => {
     const text = normalizeEdit(original);
@@ -162,7 +180,27 @@ export async function planEdits(
         /\b(?:not|never|don't|don’t|do not|except)\b/i.test(text))
     )
       throw Error("Describe the change you want in positive terms.");
+    if (
+      !isTextEdit(text) &&
+      /\b(?:erase|generate|replace the sky|remove the logo|deepfake|lip sync|slow motion|reverse playback)\b/i.test(
+        text,
+      )
+    )
+      throw Error(
+        "That operation isn't available. I can adjust pacing, framing, masks, color, titles and levels.",
+      );
+    const mask = isTextEdit(text) ? undefined : parseMask(text);
+    const custom = isTextEdit(text) ? undefined : creativeIntent(text);
+    const channel = !isTextEdit(text) && !!channelEdit(p, text);
+    if (
+      !isTextEdit(text) &&
+      /\b(?:nu|non|never|except|without|fara)\b/i.test(text)
+    )
+      throw Error("Describe the change you want in positive terms.");
     const direct =
+      !!mask ||
+      !!custom ||
+      channel ||
       Object.hasOwn(exactTools, text.toLowerCase()) ||
       /^(?:set music volume to \d+(?:\.\d+)?%|format (?:16:9|9:16|1:1))$/i.test(
         text,
@@ -170,7 +208,7 @@ export async function planEdits(
       /^(?:(?:add|set|change|put)?\s*(?:a )?(?:caption|title|text)\b|(?:cut|trim|remove|shorten by)\s+\d+(?:\.\d+)?\s*s(?:ec(?:ond)?s?)?$|(?:un)?lock(?: (?:shot|scene)(?: \d+)?)?$|(?:cinematic|travel|energetic|moody)$|(?:replace|swap) (?:shot|scene) \d+(?: with something sharper)?$)/i.test(
         text,
       );
-    return { text, direct };
+    return { text, direct, mask, custom, channel };
   });
   const semantic = todo.filter((x) => !x.direct);
   const hits = semantic.length
@@ -183,18 +221,28 @@ export async function planEdits(
     : [];
   signal.throwIfAborted();
   let next = p;
+  let focusId: string | undefined;
   const edits: string[] = [];
-  for (const { text, direct } of todo) {
+  for (const { text, direct, mask, custom, channel } of todo) {
     const n =
       /^(?:(?:add|set|change|put) )?(?:a )?(caption|title|text)\b/i.test(text)
         ? null
-        : text.match(/(?:shot|scene)\s*(\d+)/i);
+        : text.match(
+            /(?:shot|scene|clipul|clip|cadrul|cadru|scena|inquadratura)\s*#?(\d+)/i,
+          );
     const s = n
       ? next.shots[+n[1] - 1]
-      : (next.shots.find((x) => t < x.end) ?? next.shots.at(-1));
+      : (next.shots.find((x) => x.id === focusId) ??
+        next.shots.find((x) => t < x.end) ??
+        next.shots.at(-1));
     if (!s) throw Error("Choose an existing shot.");
+    if (n) focusId = s.id;
     let result: [Plan, string];
-    if (direct)
+    if (mask)
+      result = await maskEdit(next, s, mask.task, detect, signal, progress);
+    else if (custom) result = tool(next, s, custom);
+    else if (channel) result = channelEdit(next, text)!;
+    else if (direct)
       result = exactTools[text.toLowerCase()]
         ? tool(next, s, exactTools[text.toLowerCase()])
         : command(next, text, s);
@@ -212,10 +260,25 @@ export async function planEdits(
       edits.push("Already applied · " + text);
       continue;
     }
+    if (
+      next.shots.some(
+        (x) => x.mask && !result[0].shots.some((y) => y.id === x.id && y.mask),
+      ) &&
+      mask?.task !== "remove"
+    )
+      throw Error(
+        "This would discard a mask. Lock the masked shot or remove its mask first.",
+      );
     next = result[0];
-    edits.push(result[1]);
+    edits.push(...result[1].split("\n"));
   }
   if (JSON.stringify(next) === JSON.stringify(p))
     throw Error("Those settings are already applied.");
-  return { base: p, next, edits, semantic: !!semantic.length };
+  return {
+    base: p,
+    next,
+    edits,
+    semantic: !!semantic.length,
+    focus: next.shots.find((x) => x.id === focusId)?.start,
+  };
 }

@@ -1,4 +1,18 @@
-# Verification • 23 December 2026
+# Verification • 23–24 December 2026
+
+## Foreground, color and creative direction · 24 December
+
+- Node 24 pure checks and TypeScript/Vite production build passed. Covered channel limits, neutral curve identity, lock handling, alpha interpolation, source swap, split and JSON recovery. A graded Link fixture now exercises the extra grade field. The initial validator rejected this field. Corrected it to verify the complete recipe against both style and grade.
+- Local headless Chromium 158, 15/15 Playwright tests passed in 2.7 minutes. New end-to-end case ran actual ONNX foreground inference on bundled WebM footage and actual local MiniLM inference. Reviewed Romanian compound instructions, undo/redo, a semantic finish, matte pixel distribution, inversion, feather, RGB scope, comparison, reference grab, grouped slider undo, plan recovery, export and Link. Automated axe checks in the mask and grading states passed. A first manual worker test exposed an absent WASM module URL. Both loader and binary are now emitted as local Vite assets.
+- Independent FFmpeg decode of the 3s 1280 × 720 VP8/Opus export passed for 72 frames. First-frame mean absolute error on 28,800 sampled red-channel values was 6.72/255 versus the paused canvas. This is a spot check, not a full sequence quality score. Offline Link validator passed on the masked 26-file package and unmasked 28-file package. Resolve dry run and mock Resolve/Adobe hosts only. No native desktop-editor or phone tests, and no optional external ASR or translation model tests.
+
+## Import recovery — 24 December
+
+- Complete local Playwright regression passed, 14/14 in 2.4 minutes including the two new cases.
+- Node 24 unit suite and TypeScript/Vite production build passed. New queue fixtures cover exclusive MIME classification, duplicate precedence, natural numeric sorting, conflict-safe replacement and atomic handling of oversized batches.
+- Local headless Chromium 158, production bundle. The first run exposed a CSS rule that displayed hidden file pickers as duplicate controls. The corrected dialog exposes one Add clips button. With a real VP8 take, WAV and two deliberately invalid files, both errors appeared before any /vision/ requests. Keyboard moves preserved focus. The error dialog fit a simulated 375px viewport with a long filename and axe reported no WCAG 2.0/2.1 A/AA violations in that state. Removing one error and replacing the other produced the expected two-shot order. A separate intercepted video request simulated a stall and cancellation returned within the 3s assertion.
+- Additional local browser check outside the suite used 12 actual WebMs derived with FFmpeg from the six bundled takes (six landscape VP8 and six portrait VP9). Numeric sorting produced take1 through take12 in the downloaded JSON, 18.24s total at 120 BPM. No phone hardware or HEVC coverage.
+- FFmpeg decoded the exported 20.02s 1280×720 VP8/Opus film and all three short format exports (1280×720, 720×1280, 720×720) without errors. The downloaded Link package passed offline validation (28 files, 8 cuts, 43 markers, 22 words, 600 frames). Resolve dry run and fixture mocks for Resolve and Adobe only. Native NLE imports and optional remote speech/translation weights remain unverified.
 
 ## Pro shot tools — 24 December
 

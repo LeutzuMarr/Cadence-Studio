@@ -14,9 +14,25 @@ A student covering a school trip can find the best two seconds in a take, see ho
 
 Use current desktop Chrome or Edge. Click **Try the demo** for six original WebM takes and a 24-second score. Let analysis finish, press Play and select the climax at 00:16. Click **Lock**, then **Energetic**. Undo and unlock. Open **Cut timing** to move an adjacent boundary by a beat or 0.1 seconds without changing film length; use the timeline zoom for precision. Open **Edit review** for measured cut alignment, source coverage and clickable cautions. Try **Copilot → Volumul muzicii 40%; Formato 9:16** to preview a combined edit, then undo. Open **Shot** to drag a clip on the timeline or use Earlier/Later, ripple delete, duplicate when the song has room, animate a manual crop between start and end poses, set individual exposure and saturation, and copy shot attributes. The loop button repeats the selected shot for preview; project settings list the keyboard shortcuts. Use **Export → Render video** or **Cadence Link** to take the cut with you.
 
-For your own media, choose New project, add up to 60 clips with unique filenames, then choose one soundtrack under 100 MB. Start with 10–30 clips for best responsiveness. Cancel a long import without replacing the open project. If a clip cannot be decoded, the importer identifies it so you can remove or convert it. An optional image or reel guides the style. Automatic cuts use up to the first 40 seconds. **Keep clip order** instead assembles entire takes in the order listed up to the shorter of the song and three minutes. The soundtrack replaces source audio. To keep speech, add a separate narration file in Sound.
+For your own media, choose New project, add up to 60 clips with unique filenames, then choose one soundtrack under 100 MB. Start with 10–30 clips for best responsiveness. Cancel a long import without replacing the open project. The importer checks every clip for a readable first frame and usable duration before visual analysis. If several fail, use **Replace** or **Remove** on each flagged row. Replacement keeps the position. A later damaged frame can still fail during analysis. For ordered edits, use **Sort by name** to put take2 before take10, then fine-tune with the up and down arrows. Duplicate video names keep the first selection. An optional image or reel guides the style. Automatic cuts use up to the first 40 seconds. **Keep clip order** instead assembles entire takes in the order listed up to the shorter of the song and three minutes. The soundtrack replaces source audio. To keep speech, add a separate narration file in Sound.
 
-The project lives in memory by default. Open the title menu to save the plan before closing, or opt into on-device autosave (metadata and text only). Reopen the same project and select Restore draft. Restore validates source identifiers, names, dimensions, timing and caption boundaries. Reopen the same clips and music or use the bundled demo, then restore the JSON via the title menu. Recorded voice must be reattached. A plan includes filenames, text and metadata but does not embed footage. Only share exports you intend to disclose.
+The project lives in memory by default. Open the title menu to save the plan before closing, or opt into on-device autosave (metadata, text and any sampled mask silhouettes). Reopen the same project and select Restore draft. Restore validates source identifiers, names, dimensions, timing and caption boundaries. Reopen the same clips and music or use the bundled demo, then restore the JSON via the title menu. Recorded voice must be reattached. A plan includes filenames, text, metadata and any low-resolution foreground silhouettes. It does not embed the source video. Only share exports you intend to disclose.
+
+## Direct a look in your own words
+
+In **Copilot**, try “make the camera slowly move closer”, “make the lighting more consistent” or “prepare the film for a vertical reel”. A local sentence model matches English paraphrases to supported tools. Explicit commands cover additional Romanian and Italian phrases. Review the proposed changes, then confirm once or discard. A single Undo reverts the combined proposal. The matcher cannot invent arbitrary effects or identify particular people. Check the review before committing.
+
+| Request | Result |
+| --- | --- |
+| Maschează subiectul și zoom in lent; Ton cald | Keep the foreground sharp, soften its surroundings, push in and warm the film |
+| Mask the subject on shot 2; Slow zoom in | Apply both tools to shot 2 |
+| Uniformizează expunerea și dă-i un ton cald | Match unlocked shots and apply the Amber film grade |
+| Highlights -18; Shadows +8; Tint +4 | Adjust three film-wide tonal controls |
+| Polish the film | Match exposure, apply a Film look, limit grain and use dissolves without rebuilding the sequence |
+
+**Shot → Subject mask** runs U²-NetP locally on the original shot. The effect targets the selected foreground or background. Use the matte view to inspect edges, then return to the desired effect before rendering. Matte only produces black and white output for that shot. A normal render includes the chosen effect. Check movement, thin edges and multiple subjects carefully. Interpolated samples may drift and are unsuitable for privacy redaction. Source changes can clear masks. Lock shots before automatic recuts.
+
+**Style → Color grading** provides shadows, midtones, highlights, temperature, tint, fade and vignette. Grab a temporary still, check the luma waveform or RGB parade and drag Compare across a paused frame. The scopes sample the displayed preview, including titles. They are approximate SDR diagnostics. The comparison divider stays out of exports. Match exposure replaces the exposure on unlocked shots. Manual framing and sequence order stay intact.
 
 ## Run locally
 
@@ -73,5 +89,7 @@ Set CHROMIUM_PATH to an installed executable if needed. The browser suite uses t
 ## Credits
 
 The six balloon clips, poster, thumbnails and instrumental were generated for this project. The terrain, balloon geometry and light are rendered by [dawn.cpp](tools/dawn.cpp). The score is synthesized by [dawn.py](tools/dawn.py). No stock footage, commercial music or external sample packs are bundled. These original demo assets may be reused royalty-free. The optional walkthrough uses a separate synthetic Kokoro voice, distinct from the English Flite voice inside the editor.
+
+Foreground segmentation uses [U²-NetP](src/U2NET-NOTICE.txt) and ONNX Runtime Web.
 
 React, Vite, TypeScript, Radix UI and Radix Colors, Lucide, Fontsource Space Grotesk and Inter, TensorFlow.js, Transformers.js, Flite, Mediabunny, fflate, Zod, Playwright and axe power the app and tests. See [vision notices](public/vision/NOTICE.txt), [MiniLM notices](public/models/intent/NOTICE.txt) and [audio licenses](public/licenses). The project uses pretrained models. No model was trained from scratch. AI coding tools assisted development during the event.

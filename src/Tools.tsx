@@ -1,3 +1,4 @@
+import type { Detector } from "./mask";
 import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
@@ -150,6 +151,7 @@ export function EditReview({
   );
 }
 export function Proposal({
+  detect,
   p,
   t,
   apply,
@@ -157,14 +159,16 @@ export function Proposal({
 }: {
   p: Plan;
   t: number;
-  apply: (n: Plan, info: string) => void;
+  apply: (n: Plan, info: string, focus?: number) => void;
+  detect: Detector;
   quick: (s: string) => void;
 }) {
+  const [status, progress] = useState("");
   const [query, write] = useState(""),
     [pending, setPending] = useState<AbortController>(),
     [suggest, set] = useState<Awaited<ReturnType<typeof planEdits>>>(),
     [error, warn] = useState("");
-  useEffect(() => () => pending?.abort(), [pending]);
+  useEffect(() => () => pending?.abort(), [pending, p]);
   async function review() {
     if (pending || !query.trim()) return;
     if (
@@ -179,10 +183,18 @@ export function Proposal({
     }
     const ctl = new AbortController();
     setPending(ctl);
+    progress("Understanding locally…");
     warn("");
     set(undefined);
     try {
-      const changes = await planEdits(p, t, query, ctl.signal);
+      const changes = await planEdits(
+        p,
+        t,
+        query,
+        ctl.signal,
+        detect,
+        progress,
+      );
       if (!ctl.signal.aborted) set(changes);
     } catch (e) {
       if (!ctl.signal.aborted) warn((e as Error).message);
@@ -204,7 +216,7 @@ export function Proposal({
           disabled={!!pending}
           value={query}
           maxLength={320}
-          placeholder="Give the shots room to breathe and soften the transitions…"
+          placeholder="Mask the subject and slowly push in on this shot…"
           onChange={(e) => {
             write(e.target.value);
             set(undefined);
@@ -219,7 +231,7 @@ export function Proposal({
         />
         {pending ? (
           <div role="status" className="row">
-            Understanding locally…
+            {status}
             <button
               type="button"
               className="tiny"
@@ -234,6 +246,28 @@ export function Proposal({
           </button>
         )}
       </form>
+      {!pending && !suggest && (
+        <div className="creativeExamples">
+          {[
+            "Polish the film",
+            "Blur background",
+            "Slow zoom in",
+            "Match exposure",
+            "Vertical reel",
+          ].map((q) => (
+            <button
+              key={q}
+              className="tiny"
+              onClick={() => {
+                write(q);
+                warn("");
+              }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {suggest && suggest.base === p && (
         <section className="review" aria-label="Proposed edit">
@@ -247,7 +281,7 @@ export function Proposal({
             <button
               className="btn primary"
               onClick={() => {
-                apply(suggest.next, suggest.edits.join(" · "));
+                apply(suggest.next, suggest.edits.join(" · "), suggest.focus);
                 set(undefined);
                 write("");
               }}

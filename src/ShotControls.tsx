@@ -19,7 +19,7 @@ import {
 } from "./shot";
 
 export type ShotAttributes = Pick<Shot, "framing" | "tone">;
-function Slider({
+export function Slider({
   name,
   value,
   min,
@@ -57,6 +57,7 @@ function Slider({
   );
 }
 export function ShotControls({
+  maskPanel,
   p,
   index,
   thumb,
@@ -69,6 +70,7 @@ export function ShotControls({
   copy,
   paste,
 }: {
+  maskPanel: React.ReactNode;
   p: Plan;
   index: number;
   thumb: string;
@@ -123,6 +125,7 @@ export function ShotControls({
           </small>
         </div>
       </div>
+      {maskPanel}
       <div className="shotSection">
         <div className="row">
           <h3>Sequence</h3>

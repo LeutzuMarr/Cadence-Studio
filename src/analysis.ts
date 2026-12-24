@@ -13,15 +13,22 @@ const canvas = (w: number, h: number) => {
   if (!context) throw new Error("Canvas analysis requires a modern browser");
   return context;
 };
-async function seek(v: HTMLVideoElement, t: number) {
+async function seek(v: HTMLVideoElement, t: number, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   if (Math.abs(v.currentTime - t) < 0.001 && !v.seeking && v.readyState >= 2)
     return;
   await new Promise<void>((resolve, reject) => {
     const done = () => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
       v.removeEventListener("seeked", success);
       v.removeEventListener("error", fail);
     };
+    const abort = () => {
+      done();
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", abort, { once: true });
     const success = () => {
       done();
       resolve();
@@ -238,7 +245,7 @@ export async function analyzeClip(
   for (let i = 0; i < count; i++) {
     const time = (duration * (i + 0.5)) / count;
     signal?.throwIfAborted();
-    await seek(video, time);
+    await seek(video, time, signal);
     signal?.throwIfAborted();
     const frame = measure(context, video);
     const move = flow(last ?? frame, frame);
@@ -368,7 +375,7 @@ export async function analyzeClip(
     }
   signal?.throwIfAborted();
   track(moments, views, subject);
-  await seek(video, 0);
+  await seek(video, 0, signal);
   return clip;
 }
 function palette(frames: Frame[]) {
@@ -404,6 +411,7 @@ function palette(frames: Frame[]) {
 }
 export async function analyzeReference(
   el: HTMLVideoElement | HTMLImageElement,
+  signal?: AbortSignal,
 ): Promise<Style> {
   const ctx = canvas(W, H),
     frames: Frame[] = [];
@@ -417,7 +425,7 @@ export async function analyzeReference(
       throw new Error("Cannot read reference duration.");
     el.pause();
     for (let i = 0; i < seconds; i += 0.25) {
-      await seek(el, i);
+      await seek(el, i, signal);
       frames.push(measure(ctx, el));
     }
     let previousCut = -Infinity;
@@ -464,7 +472,7 @@ export async function analyzeReference(
       )
         fades++;
     }
-    await seek(el, 0);
+    await seek(el, 0, signal);
   } else frames.push(measure(ctx, el));
   const avg = (fn: (f: Frame) => number) =>
     frames.reduce((s, f) => s + fn(f), 0) / frames.length;

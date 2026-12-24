@@ -2,6 +2,12 @@
 
 ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. Aim for 15:00 to leave submission time.
 
+## Creative editing gates (24 December)
+
+- [x] Local build, unit suite, 15 Chromium cases, independent masked render decode and Link validation.
+- [x] On the demo, Copilot can propose “Maschează subiectul și zoom in lent; Ton cald”. Inspect Shot → Subject mask and Style → Color grading. Compare while paused. Check the complete shot before relying on an automatic mask.
+- [ ] Verify the final PR tree, remote CI and production deployment against the merged commit. Run a public browser test before announcing availability.
+
 ## What the judge should be able to do
 
 1. Open the public application in current desktop Chrome or Edge (no account). Try the bundled six original clips and 24-second soundtrack. Confirm 120 BPM and a complete timeline.
@@ -9,12 +15,19 @@ ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. 
 3. Add a caption, edit a word, and preview the 9:16 crop. Export a small video and the Cadence Link ZIP. Inspect the render and validate the editor package.
 4. Open the project title menu, save an edit plan, then restore it against the same source clips. Opt in to local drafts only if desired.
 
+## Import recovery gates (24 December)
+
+- [x] Local 14/14 Chromium, unit and build checks. Two invalid files flagged together before vision model requests. Replacement and deletion preserve valid media and intended order.
+- [x] Simulated stalled video request cancelled in Chromium. Keyboard order controls, automated accessibility scan and 375px dialog checked.
+- [x] Local 12-take VP8/VP9 assembly checked via downloaded plan. Browser Link archive validated offline, including Resolve dry run.
+- [ ] Before merging, verify full regression, remote CI and exact Git tree. Confirm production SHA and repeat import on the public alias after deployment.
+
 ## Pro editor refinement gates (24 December)
 
 - [x] New pure checks (80 edit sequences, crop and keyframe geometry, locks and saved attributes), Link consistency and production build.
 - [x] Full local Chromium regression 12/12. New Shot inspector checked for keyboard-accessible controls, media-driven preview, drag/ripple/duplicate, Link attributes, loop and draft recovery.
 - [x] Extended browser export parity passed; decoded 720×1280 VP8/Opus output verified independently with FFmpeg.
-- [ ] Verify remote PR CI, compare Git tree and promote only the passing release.
+- [x] PR #3 merged. Main c112889 passed [CI](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51483549096) and reached READY on Vercel.
 - [ ] Verify production alias in browser, including Shot controls, video and actual plan persistence.
 
 ## Earlier 24 December refinement gates

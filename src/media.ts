@@ -1,3 +1,5 @@
+import { paintGrade } from "./grade";
+import { paintMask } from "./maskPaint";
 import type { Plan, Shot } from "./types";
 import { cropRect, defaultTone } from "./shot";
 export type Media = { video: HTMLVideoElement; thumb: string; url: string };
@@ -42,20 +44,21 @@ export function event(
     else signal?.addEventListener("abort", abort, { once: true });
   });
 }
-export async function video(url: string) {
+export async function video(url: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const v = document.createElement("video");
   v.muted = true;
   v.playsInline = true;
   v.preload = "auto";
-  const loaded = event(v, "loadeddata");
+  const loaded = event(v, "loadeddata", 14000, signal);
   v.src = url;
   try {
     await loaded;
     if (!Number.isFinite(v.duration)) {
-      const end = event(v, "seeked");
+      const end = event(v, "seeked", 14000, signal);
       v.currentTime = 1e9;
       await end;
-      await seek(v, 0);
+      await seek(v, 0, signal);
     }
     if (!Number.isFinite(v.duration) || v.duration < 0.45 || !v.videoWidth)
       throw Error("Use video clips at least half a second long.");
@@ -244,6 +247,11 @@ export function paint(
   }
   g.restore();
   if (raw) return;
+  if (p.grade) paintGrade(g, p.grade);
+  if (s.mask?.enabled) {
+    paintMask(g, s.mask, mt, crop, v);
+    if (s.mask.effect === "matte") return;
+  }
   const dt = t - s.start;
   if (s.start && dt < 0.24 && !cover) {
     g.save();
