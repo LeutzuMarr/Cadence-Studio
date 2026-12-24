@@ -1,5 +1,8 @@
+import { Proof } from "./Proof";
+import { rangeLabel } from "./direction";
+import type { Assets } from "./media";
 import type { Detector } from "./mask";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -152,35 +155,41 @@ export function EditReview({
 }
 export function Proposal({
   detect,
+  assets,
+  selection,
   p,
   t,
   apply,
-  quick,
 }: {
   p: Plan;
   t: number;
   apply: (n: Plan, info: string, focus?: number) => void;
   detect: Detector;
-  quick: (s: string) => void;
+  assets: Assets;
+  selection: number[];
 }) {
   const [status, progress] = useState("");
   const [query, write] = useState(""),
     [pending, setPending] = useState<AbortController>(),
     [suggest, set] = useState<Awaited<ReturnType<typeof planEdits>>>(),
     [error, warn] = useState("");
-  useEffect(() => () => pending?.abort(), [pending, p]);
+  const card = useRef<HTMLElement>(null);
+  const target = p.shots.find((x) => t < x.end) ?? p.shots.at(-1)!;
+  const selected = selection.length
+    ? "range-" + selection.join(",")
+    : target.id;
+  useEffect(() => {
+    if (!suggest) return;
+    card.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView({ block: "nearest" });
+  }, [suggest]);
+  useEffect(() => () => pending?.abort(), [pending, p, selected]);
+  useEffect(() => {
+    set(undefined);
+    warn("");
+  }, [p, selected]);
   async function review() {
     if (pending || !query.trim()) return;
-    if (
-      /^(?:cut \d+ seconds|make the intro darker|make it faster on the chorus|replace shot \d+ with something sharper|add caption: .+)$/i.test(
-        query.trim(),
-      )
-    ) {
-      quick(query);
-      write("");
-      warn("");
-      return;
-    }
     const ctl = new AbortController();
     setPending(ctl);
     progress("Understanding locally…");
@@ -194,6 +203,7 @@ export function Proposal({
         ctl.signal,
         detect,
         progress,
+        selection,
       );
       if (!ctl.signal.aborted) set(changes);
     } catch (e) {
@@ -204,6 +214,16 @@ export function Proposal({
   }
   return (
     <div className="proposal">
+      <div className="scopeLabel">
+        <span>
+          {suggest?.preview.length
+            ? rangeLabel(suggest.preview)
+            : selection.length
+              ? rangeLabel(selection)
+              : "Shot " + (p.shots.indexOf(target) + 1)}
+        </span>{" "}
+        · Picture target
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -216,7 +236,7 @@ export function Proposal({
           disabled={!!pending}
           value={query}
           maxLength={320}
-          placeholder="Mask the subject and slowly push in on this shot…"
+          placeholder="Pan right on shots 2–4 and set exposure to +0.3 EV…"
           onChange={(e) => {
             write(e.target.value);
             set(undefined);
@@ -249,6 +269,8 @@ export function Proposal({
       {!pending && !suggest && (
         <div className="creativeExamples">
           {[
+            "Pan right",
+            "Exposure +0.25 EV",
             "Polish the film",
             "Blur background",
             "Slow zoom in",
@@ -270,10 +292,23 @@ export function Proposal({
       )}
       {error && <p role="alert">{error}</p>}
       {suggest && suggest.base === p && (
-        <section className="review" aria-label="Proposed edit">
-          <strong>
+        <section
+          ref={card}
+          tabIndex={-1}
+          className="review"
+          aria-label="Proposed edit"
+        >
+          <strong role="status">
             <WandSparkles /> {suggest.semantic ? "MiniLM" : "Command"} · Review
           </strong>
+          {!!suggest.preview.length && (
+            <Proof
+              base={suggest.base}
+              next={suggest.next}
+              preview={suggest.preview}
+              assets={assets}
+            />
+          )}
           {suggest.edits.map((e, i) => (
             <p key={i}>{e}</p>
           ))}

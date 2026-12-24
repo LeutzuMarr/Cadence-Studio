@@ -49,9 +49,16 @@ export type Framing = {
   mode: "auto" | "manual";
   start: FramePose;
   end?: FramePose;
+  // Cubic progress control values. Endpoints are always 0 and 1.
+  curve?: [number, number];
   flip: boolean;
 };
-export type ShotTone = { exposure: number; saturation: number };
+export type ShotTone = {
+  exposure: number;
+  saturation: number;
+  temperature?: number;
+  tint?: number;
+};
 export type Shot = {
   id: string;
   clipId: string;

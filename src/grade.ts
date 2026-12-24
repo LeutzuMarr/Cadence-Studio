@@ -1,4 +1,4 @@
-import type { Plan, Shot } from "./types";
+import type { Plan, Shot, ShotTone } from "./types";
 export const neutral = {
   shadows: 0,
   midtones: 0,
@@ -60,6 +60,21 @@ export function curves(grade: Grade) {
     return values;
   });
 }
+// Combine shot offsets with the film look in one cached LUT / pixel pass.
+const combined = new WeakMap<ShotTone, { base: Grade; value: Grade }>();
+export function shotGrade(tone: ShotTone, base: Grade = neutral): Grade {
+  if (!tone.temperature && !tone.tint) return base;
+  const cached = combined.get(tone);
+  if (cached?.base === base) return cached.value;
+  const add = (a: number, b = 0) => Math.max(-100, Math.min(100, a + b));
+  const value = {
+    ...base,
+    temperature: add(base.temperature, tone.temperature),
+    tint: add(base.tint, tone.tint),
+  };
+  combined.set(tone, { base, value });
+  return value;
+}
 const tables = new WeakMap<Grade, ReturnType<typeof curves>>();
 export function paintGrade(g: CanvasRenderingContext2D, grade: Grade) {
   const { width: w, height: h } = g.canvas;
@@ -113,6 +128,7 @@ export function balance(p: Plan) {
         : {
             ...s,
             tone: {
+              ...s.tone,
               saturation: s.tone?.saturation ?? 100,
               exposure:
                 Math.round(

@@ -1,5 +1,5 @@
 import { balance, looks, neutral } from "./grade.ts";
-import { defaultFraming, defaultTone, editShot, moveShot } from "./shot.ts";
+import { defaultFraming, editShot, moveShot } from "./shot.ts";
 import type { Plan, Shot } from "./types";
 export const examples = {
   polish: [
@@ -30,6 +30,25 @@ export const examples = {
     "prepare the film for a vertical reel",
     "make a clean vertical short for TikTok",
   ],
+  panRight: [
+    "move the camera gently to the right",
+    "sweep horizontally from left to right",
+  ],
+  panLeft: [
+    "move the camera gently to the left",
+    "sweep horizontally from right to left",
+  ],
+  tiltUp: ["tilt the camera towards the sky", "move the framing upwards"],
+  tiltDown: [
+    "tilt the camera towards the ground",
+    "move the framing downwards",
+  ],
+  darker: [
+    "this shot looks blown out lower the exposure",
+    "tone down this bright shot",
+  ],
+  vivid: ["bring out the colors in this shot", "give the colors more punch"],
+  muted: ["make the colors more subdued", "dial back the color intensity"],
   reject: [
     "erase a logo or unwanted object",
     "generate new footage",
@@ -109,8 +128,7 @@ export function creativeEdit(
 ): [Plan, string] | undefined {
   const i = p.shots.indexOf(s),
     name = "Shot " + (i + 1) + " · ";
-  const f = s.framing ?? defaultFraming,
-    tone = s.tone ?? defaultTone;
+  const f = s.framing ?? defaultFraming;
   if (key === "match" || key === "polish" || key === "social") {
     if (p.shots.every((x) => x.locked))
       throw Error("Unlock a shot before balancing exposure.");
@@ -151,27 +169,6 @@ export function creativeEdit(
       editShot(p, i, { framing: { ...f, flip: !f.flip } }),
       name + "Toggle horizontal mirror",
     ];
-  if (key === "push" || key === "reveal") {
-    const start = { ...f.start, zoom: key === "push" ? 1 : 1.16 },
-      end = { ...f.start, zoom: key === "push" ? 1.16 : 1 };
-    return [
-      editShot(p, i, { framing: { ...f, start, end } }),
-      name + "Replace motion · " + start.zoom + "× → " + end.zoom + "×",
-    ];
-  }
-  if (key === "brighten" || key === "monoShot") {
-    const next =
-      key === "brighten"
-        ? { ...tone, exposure: Math.min(1, tone.exposure + 0.25) }
-        : { ...tone, saturation: 0 };
-    return [
-      editShot(p, i, { tone: next }),
-      name +
-        (key === "brighten"
-          ? "Exposure → " + next.exposure.toFixed(2) + " EV"
-          : "Saturation → 0% before grade"),
-    ];
-  }
 }
 export function channelEdit(p: Plan, text: string): [Plan, string] | undefined {
   const m = text

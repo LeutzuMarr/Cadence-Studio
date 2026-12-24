@@ -97,12 +97,19 @@ const data = z.object({
             mode: z.enum(["auto", "manual"]),
             start: pose,
             end: pose.optional(),
+            curve: z
+              .tuple([z.number(), z.number()])
+              .refine(([a, b]) => a >= 0 && b <= 1 && a <= b)
+              .optional(),
             flip: z.boolean(),
           })
+          .refine((f) => !f.curve || !!f.end)
           .optional(),
         tone: z
           .object({
             exposure: z.number().min(-1).max(1),
+            temperature: signed.optional(),
+            tint: signed.optional(),
             saturation: z.number().min(0).max(200),
           })
           .optional(),

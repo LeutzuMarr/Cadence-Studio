@@ -1971,3 +1971,175 @@ nav button:hover,
   height: 13px;
   width: 13px;
 }
+
+/* The active shot uses gold. Mint marks the separate range for batch edits. */
+.rangePick {
+  border: 1px solid var(--sand-7);
+  font-size: 11px;
+  min-height: 28px;
+  white-space: nowrap;
+}
+.rangePick[aria-pressed="true"],
+.rangeBox strong,
+.scopeLabel span {
+  color: #92e4c2;
+}
+.rangePick[aria-pressed="true"],
+.rangeBox {
+  border-color: #49705e;
+  background: #1b2822;
+}
+.rangePick svg.lucide {
+  width: 13px;
+  height: 13px;
+}
+.strip button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 -4px 0 #91dfbf,
+    inset 0 0 0 80px #18513e40;
+}
+.strip .motionTag {
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  width: 7px;
+  height: 7px;
+  background: #ffda80;
+  outline: 2px solid #191a18;
+  transform: rotate(45deg);
+}
+.motionPanel,
+.proof {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.moveGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 7px;
+  overflow: hidden;
+  gap: 1px;
+  background: var(--sand-6);
+  border: 1px solid var(--sand-6);
+}
+.moveGrid button {
+  background: var(--sand-3);
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  font-size: 11px;
+}
+.moveGrid button svg.lucide {
+  width: 15px;
+  height: 15px;
+  color: #ffda80;
+}
+.moveGrid button:hover,
+.proof .tiny[aria-pressed="true"] {
+  background: #4b4027;
+  color: #ffe0a2;
+}
+.moveGrid button:focus-visible {
+  outline-offset: -3px;
+}
+.motionGraph {
+  position: relative;
+  border-radius: 6px;
+  background: #111210;
+  border: 1px solid #41413b;
+}
+.motionGraph svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+.motionGraph input[type="range"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.motionGraph:focus-within {
+  outline: 2px solid var(--sun);
+}
+.motionReadout,
+.proof output,
+.proof .row > span {
+  font:
+    11px/1.5 ui-monospace,
+    monospace;
+  color: #dad9d1;
+  white-space: nowrap;
+}
+.scopeLabel {
+  color: var(--secondary);
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+.scopeLabel span {
+  font-weight: 600;
+}
+.creativeExamples {
+  margin-top: 10px;
+}
+.proof {
+  margin-top: 8px;
+}
+.proof .row {
+  gap: 3px;
+}
+.proof .tiny {
+  font-size: 11px;
+  min-height: 28px;
+  padding: 4px 5px;
+}
+.proof .tiny svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.proofImage {
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 144px;
+  background: #10110f;
+  display: grid;
+  place-items: center;
+}
+.proofImage canvas {
+  cursor: default;
+  position: absolute;
+  inset: 0;
+}
+.proofImage canvas[hidden] {
+  display: none;
+}
+.proof input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  margin-right: 8px;
+}
+.review p,
+.why {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .tlhead .shotTotal,
+  .tlhead h2 svg {
+    display: none;
+  }
+  .rangePick {
+    font-size: 10px;
+    padding-inline: 5px;
+    gap: 3px;
+  }
+}
+@media (max-width: 390px) {
+  .tlhead .beat svg {
+    display: none;
+  }
+}

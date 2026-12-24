@@ -1,4 +1,4 @@
-import { paintGrade } from "./grade";
+import { paintGrade, shotGrade } from "./grade";
 import { paintMask } from "./maskPaint";
 import type { Plan, Shot } from "./types";
 import { cropRect, defaultTone } from "./shot";
@@ -247,7 +247,8 @@ export function paint(
   }
   g.restore();
   if (raw) return;
-  if (p.grade) paintGrade(g, p.grade);
+  if (p.grade || tone.temperature || tone.tint)
+    paintGrade(g, shotGrade(tone, p.grade));
   if (s.mask?.enabled) {
     paintMask(g, s.mask, mt, crop, v);
     if (s.mask.effect === "matte") return;

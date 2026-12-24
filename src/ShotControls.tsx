@@ -1,3 +1,4 @@
+import { MotionPanel } from "./MotionPanel";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -58,6 +59,8 @@ export function Slider({
 }
 export function ShotControls({
   maskPanel,
+  t,
+  batch,
   p,
   index,
   thumb,
@@ -71,6 +74,8 @@ export function ShotControls({
   paste,
 }: {
   maskPanel: React.ReactNode;
+  t: number;
+  batch: React.ReactNode;
   p: Plan;
   index: number;
   thumb: string;
@@ -125,6 +130,7 @@ export function ShotControls({
           </small>
         </div>
       </div>
+      {batch}
       {maskPanel}
       <div className="shotSection">
         <div className="row">
@@ -191,13 +197,26 @@ export function ShotControls({
             <option value="manual">Manual crop</option>
           </select>
         </div>
+        <MotionPanel
+          shot={shot}
+          t={t}
+          adjust={(f, msg) => {
+            choosePose("start");
+            editFraming(f, msg);
+          }}
+          select={select}
+        />
         <label className="checkRow">
           <input
             type="checkbox"
             checked={!!f.end}
             onChange={(e) => {
               editFraming(
-                { ...f, end: e.target.checked ? { ...f.start } : undefined },
+                {
+                  ...f,
+                  end: e.target.checked ? { ...f.start } : undefined,
+                  curve: undefined,
+                },
                 e.target.checked
                   ? "Enabled pose animation"
                   : "Removed pose animation",
@@ -303,6 +322,20 @@ export function ShotControls({
           suffix="%"
           change={(x) => setTone({ saturation: x }, "saturation")}
         />
+        <Slider
+          name="Shot temperature"
+          value={tone.temperature ?? 0}
+          min={-100}
+          max={100}
+          change={(temperature) => setTone({ temperature }, "temperature")}
+        />
+        <Slider
+          name="Shot tint"
+          value={tone.tint ?? 0}
+          min={-100}
+          max={100}
+          change={(tint) => setTone({ tint }, "tint")}
+        />
         <div className="row frameBottom">
           <button
             className="btn"
@@ -313,8 +346,8 @@ export function ShotControls({
           </button>
         </div>
         <small>
-          Exposure and saturation are applied before the creative tint and
-          render in all formats.
+          Exposure and saturation precede the film look. Temperature and tint
+          adjust its white balance for this shot.
         </small>
       </fieldset>
       <div className="shotSection">

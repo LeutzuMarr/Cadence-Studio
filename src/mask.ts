@@ -34,6 +34,11 @@ export function parseMask(
     .trim()
     .replace(/[.!?]+$/, "");
   if (
+    /\b(?:monochrome|alb-negru)\b/.test(q) &&
+    /\b(?:background|subject|fundalul|subiectul|soggetto|sfondo)\b/.test(q)
+  )
+    return parseMask(q.replace(/monochrome|alb-negru/, "desaturate"));
+  if (
     !/\b(mask|masking|matte|mascheaza|masca|maschera|blur|blurred|blureaza|estompeaza|sfoca|isolate|izoleaza|isola|decup[e]aza|cut out|remove the background|desaturate|intuneca|darken)\b/.test(
       q,
     )

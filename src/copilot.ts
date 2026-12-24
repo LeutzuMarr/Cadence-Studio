@@ -1,8 +1,10 @@
-import { creativeEdit, creativeIntent, channelEdit } from "./creative";
-import { maskEdit, parseMask, type Detector } from "./mask";
-import { command, recut, swap } from "./actions";
+import { instructions, scope, rangeLabel } from "./direction.ts";
+import { applyControl, moves, pictureControl } from "./motion.ts";
+import { creativeEdit, creativeIntent, channelEdit } from "./creative.ts";
+import { maskEdit, parseMask, type Detector } from "./mask.ts";
+import { command, recut, swap } from "./actions.ts";
 import type { Plan, Shot } from "./types";
-import { exactTools, isTextEdit, normalizeEdit } from "./commands";
+import { exactTools, isTextEdit } from "./commands.ts";
 let worker: Worker | undefined;
 let idle: number | undefined;
 type Hit = { key: string; score: number; margin: number };
@@ -138,6 +140,113 @@ function tool(p: Plan, s: Shot, key: string): [Plan, string] {
   }
   throw Error("Try describing the pacing, framing, color or volume.");
 }
+const localTools = new Set([
+  ...Object.keys(moves),
+  "flip",
+  "open",
+  "replace",
+  "stabilize",
+  "monoShot",
+  "brighten",
+  "darker",
+  "vivid",
+  "muted",
+]);
+const aliases: Record<string, string> = {
+  "make the intro darker": "moody",
+  "make it faster on the chorus": "chorus",
+  blocheaza: "lock",
+  blocca: "lock",
+  deblocheaza: "unlock",
+  sblocca: "unlock",
+  inlocuieste: "replace",
+  sostituisci: "replace",
+  swap: "replace",
+  "replace with something sharper": "replace",
+  "replace shot": "replace",
+  "lock shot": "lock",
+  "unlock shot": "unlock",
+  "make warmer": "warm",
+  warmer: "warm",
+  "mai cald": "warm",
+  "piu caldo": "warm",
+  "make cooler": "cool",
+  cooler: "cool",
+  "mai rece": "cool",
+  "piu freddo": "cool",
+  dissolves: "fade",
+  crossfade: "fade",
+  dizolvari: "fade",
+  dissolvenza: "fade",
+  "hard cuts": "cut",
+  "taieturi directe": "cut",
+  "stacchi netti": "cut",
+  "remove grain": "clean",
+  "elimina granulatia": "clean",
+  "rimuovi grana": "clean",
+};
+function step(p: Plan, index: number, selection: number[], request: string) {
+  const { text, targets } = scope(p, index, selection, request);
+  if (isTextEdit(text))
+    return {
+      text,
+      targets,
+      key: /^(?:(?:add|set|change|put) )?(?:a )?title\b/i.test(text)
+        ? "title"
+        : "caption",
+    };
+  if (
+    /\b(?:not|never|don't|don’t|dont|except|without|nu|non|fara|senza|mai putin de|exclude|skip|no)\b/i.test(
+      text,
+    )
+  )
+    throw Error("Describe the change you want in positive terms.");
+  if (
+    /\b(?:erase|generate|replace the sky|remove the logo|deepfake|lip sync|slow motion|reverse playback|delete|sterge cadrul|slow down the video|time remap|speed ramp)\b/i.test(
+      text,
+    )
+  )
+    throw Error(
+      "That operation isn't available. I can adjust pacing, framing, masks, color, titles and levels.",
+    );
+  const white = text.match(
+    /^(?:set )?(temperature|temperatura|tint)(?: to| la| a)? ([+-]?\d+)%?$/,
+  );
+  const localWhite = white && (targets || selection.length);
+  if (localWhite && Math.abs(+white[2]) > 100)
+    throw Error("Keep shot offsets between -100 and 100.");
+  const control = localWhite
+    ? { key: white[1] === "tint" ? "shotTint" : "shotTemp", value: +white[2] }
+    : pictureControl(text);
+  const mask = control ? undefined : parseMask(text);
+  let key = control?.key;
+  if (!key) {
+    if (mask) key = "mask";
+    else if (Object.hasOwn(aliases, text)) key = aliases[text];
+    else if (Object.hasOwn(exactTools, text)) key = exactTools[text];
+    else if (/^(?:lock|unlock|replace)$/.test(text)) key = text;
+    else if (channelEdit(p, text)) key = "channel";
+    else if (
+      /^(?:set music volume to \d+(?:\.\d+)?%|format (?:16:9|9:16|1:1)|(?:cut|trim|remove|shorten by)\s+\d+(?:\.\d+)?\s*s(?:ec(?:ond)?s?)?|cinematic|travel|energetic|moody)$/.test(
+        text,
+      )
+    )
+      key = "command";
+    else key = creativeIntent(text);
+  }
+  if (
+    !key &&
+    (/[\d%#]/.test(text) ||
+      /\b(?:all|every|selection|selected|first|last|toate|tutte|except|doar|only|between|until|through)\b/.test(
+        text,
+      ))
+  )
+    throw Error(
+      "I could not place the target or value reliably. Try “Exposure +0.3 EV on shots 2–4”.",
+    );
+  return { text, key, targets, control, mask };
+}
+
 export async function planEdits(
   p: Plan,
   t: number,
@@ -145,108 +254,35 @@ export async function planEdits(
   signal: AbortSignal,
   detect: Detector,
   progress: (value: string) => void,
+  selection: number[] = [],
 ) {
   signal.throwIfAborted();
   const q = input.trim();
   if (!q || q.length > 320) throw Error("Use 1–320 characters.");
-  const parts = isTextEdit(q)
-    ? [q]
-    : q.split(/\s*;\s*/).flatMap((part) =>
-        isTextEdit(part)
-          ? [part]
-          : part
-              .replace(/black and white/gi, "monochrome")
-              .replace(/clean(?:,)? and cinematic/gi, "clean cinematic")
-              .replace(
-                /clean balanced and cinematic/gi,
-                "clean balanced cinematic",
-              )
-              .replace(
-                /(mask (?:the )?subject|mascheaza subiectul|maschera il soggetto) (?:and|si|și|e) (blur (?:the )?background|blureaza fundalul|sfoca lo sfondo)/gi,
-                "Blur background",
-              )
-              .split(
-                /(?:,\s+(?!(?:and|then|și|si|apoi)\s)|,?\s+(?:and(?: then)?|then|si|și|apoi|e poi)\s+)/i,
-              ),
-      );
-  if (parts.length > 4) throw Error("Try up to four changes at a time.");
-  const todo = parts.map((original) => {
-    const text = normalizeEdit(original);
-    if (
-      !text ||
-      (!/^(?:(?:add|set|change|put) )?(?:a )?(caption|title|text)\b/i.test(
-        text,
-      ) &&
-        /\b(?:not|never|don't|don’t|do not|except)\b/i.test(text))
-    )
-      throw Error("Describe the change you want in positive terms.");
-    if (
-      !isTextEdit(text) &&
-      /\b(?:erase|generate|replace the sky|remove the logo|deepfake|lip sync|slow motion|reverse playback)\b/i.test(
-        text,
-      )
-    )
-      throw Error(
-        "That operation isn't available. I can adjust pacing, framing, masks, color, titles and levels.",
-      );
-    const mask = isTextEdit(text) ? undefined : parseMask(text);
-    const custom = isTextEdit(text) ? undefined : creativeIntent(text);
-    const channel = !isTextEdit(text) && !!channelEdit(p, text);
-    if (
-      !isTextEdit(text) &&
-      /\b(?:nu|non|never|except|without|fara)\b/i.test(text)
-    )
-      throw Error("Describe the change you want in positive terms.");
-    const direct =
-      !!mask ||
-      !!custom ||
-      channel ||
-      Object.hasOwn(exactTools, text.toLowerCase()) ||
-      /^(?:set music volume to \d+(?:\.\d+)?%|format (?:16:9|9:16|1:1))$/i.test(
-        text,
-      ) ||
-      /^(?:(?:add|set|change|put)?\s*(?:a )?(?:caption|title|text)\b|(?:cut|trim|remove|shorten by)\s+\d+(?:\.\d+)?\s*s(?:ec(?:ond)?s?)?$|(?:un)?lock(?: (?:shot|scene)(?: \d+)?)?$|(?:cinematic|travel|energetic|moody)$|(?:replace|swap) (?:shot|scene) \d+(?: with something sharper)?$)/i.test(
-        text,
-      );
-    return { text, direct, mask, custom, channel };
-  });
-  const semantic = todo.filter((x) => !x.direct);
+  const index = p.shots.findIndex((x) => t < x.end);
+  const current = index < 0 ? p.shots.length - 1 : index;
+  const todo = instructions(q).map((request) =>
+    step(p, current, selection, request),
+  );
+  const semantic = todo.filter((x) => !x.key);
   const hits = semantic.length
     ? await rank(
-        semantic.map((x) =>
-          x.text.replace(/\b(shot|scene)\s+\d+/gi, "this shot"),
-        ),
+        semantic.map((x) => x.text),
         signal,
       )
     : [];
   signal.throwIfAborted();
-  let next = p;
-  let focusId: string | undefined;
+  let next = p,
+    active = selection.length ? selection : [current],
+    focus: string | undefined;
   const edits: string[] = [];
-  for (const { text, direct, mask, custom, channel } of todo) {
-    const n =
-      /^(?:(?:add|set|change|put) )?(?:a )?(caption|title|text)\b/i.test(text)
-        ? null
-        : text.match(
-            /(?:shot|scene|clipul|clip|cadrul|cadru|scena|inquadratura)\s*#?(\d+)/i,
-          );
-    const s = n
-      ? next.shots[+n[1] - 1]
-      : (next.shots.find((x) => x.id === focusId) ??
-        next.shots.find((x) => t < x.end) ??
-        next.shots.at(-1));
-    if (!s) throw Error("Choose an existing shot.");
-    if (n) focusId = s.id;
-    let result: [Plan, string];
-    if (mask)
-      result = await maskEdit(next, s, mask.task, detect, signal, progress);
-    else if (custom) result = tool(next, s, custom);
-    else if (channel) result = channelEdit(next, text)!;
-    else if (direct)
-      result = exactTools[text.toLowerCase()]
-        ? tool(next, s, exactTools[text.toLowerCase()])
-        : command(next, text, s);
-    else {
+  const touched = new Set<string>();
+  let rebuilt = false;
+  for (const item of todo) {
+    const { text, mask, targets } = item;
+    let control = item.control;
+    let key = item.key;
+    if (!key) {
       const h = hits.shift()!;
       if (h.score < 0.43 || h.margin < 0.025 || h.key === "reject")
         throw Error(
@@ -254,31 +290,166 @@ export async function planEdits(
             text +
             "” reliably. Try a more specific change.",
         );
-      result = tool(next, s, h.key);
-    }
-    if (JSON.stringify(next) === JSON.stringify(result[0])) {
-      edits.push("Already applied · " + text);
-      continue;
+      key = h.key;
     }
     if (
+      focus &&
+      key === "channel" &&
+      /^(?:set )?(?:temperature|temperatura|tint) /.test(text)
+    ) {
+      const grade = channelEdit(p, text)![0].grade!;
+      control = text.includes("tint")
+        ? { key: "shotTint", value: grade.tint }
+        : { key: "shotTemp", value: grade.temperature };
+      key = control.key;
+    }
+    if (
+      (targets || selection.length || focus) &&
+      (key === "warm" || key === "cool")
+    )
+      key = key === "warm" ? "shotWarm" : "shotCool";
+    const local =
+      key === "shotWarm" ||
+      key === "shotCool" ||
+      !!control ||
+      localTools.has(key) ||
+      ["lock", "unlock", "mask", "caption"].includes(key);
+    if (
+      selection.length &&
+      !targets &&
+      !local &&
+      [
+        "match",
+        "polish",
+        "social",
+        "amber",
+        "coastal",
+        "reset",
+        "channel",
+      ].includes(key)
+    )
+      edits.push("Film-wide edit · extends beyond the selected range");
+    if (targets && !local)
+      throw Error(
+        "That tool affects the whole film. Remove the shot target or choose a shot adjustment.",
+      );
+    if (local && rebuilt)
+      throw Error(
+        "Confirm the sequence change first, then target the new shots.",
+      );
+    if (targets) active = targets;
+    const ids = local ? active : [0];
+    const label = rangeLabel(ids);
+    if (
+      local &&
+      ids.length > 1 &&
+      ["open", "caption", "replace", "stabilize"].includes(key)
+    )
+      throw Error("Choose one shot for this operation.");
+    if (mask && typeof mask.task !== "string" && ids.length > 4)
+      throw Error("Choose up to four shots for local segmentation.");
+    if (local && !["lock", "unlock", "caption"].includes(key)) {
+      const locked = ids.filter((i) => next.shots[i]?.locked);
+      if (locked.length)
+        throw Error(
+          "Unlock " + rangeLabel(locked) + " first or specify unlocked shots.",
+        );
+    }
+    const before = next;
+    const notes = new Set<string>();
+    for (const i of ids) {
+      signal.throwIfAborted();
+      const s = next.shots[i];
+      if (!s) throw Error("Choose an existing shot.");
+      if (local) {
+        if (targets || selection.length) focus ??= s.id;
+        touched.add(s.id);
+      }
+      let result: [Plan, string];
+      if (mask)
+        result = await maskEdit(next, s, mask.task, detect, signal, (v) =>
+          progress("Shot " + (i + 1) + " · " + v),
+        );
+      else if (key === "channel") result = channelEdit(next, text)!;
+      else if (
+        key === "lock" ||
+        key === "unlock" ||
+        key === "title" ||
+        key === "caption" ||
+        key === "command"
+      )
+        result = command(
+          next,
+          key === "lock" || key === "unlock" ? key : text,
+          s,
+        );
+      else
+        result =
+          applyControl(next, s, control ?? { key }) ?? tool(next, s, key);
+      next = result[0];
+      notes.add(local ? result[1].replace(/^Shot \d+ · /, "") : result[1]);
+    }
+    const rearranged =
+      next.shots.length !== before.shots.length ||
       next.shots.some(
-        (x) => x.mask && !result[0].shots.some((y) => y.id === x.id && y.mask),
-      ) &&
-      mask?.task !== "remove"
+        (s, i) =>
+          s.id !== before.shots[i].id ||
+          s.clipId !== before.shots[i].clipId ||
+          s.start !== before.shots[i].start ||
+          s.end !== before.shots[i].end,
+      );
+    if (rearranged && key !== "replace" && key !== "stabilize") {
+      if (touched.size && key !== "open")
+        throw Error(
+          "Confirm the shot adjustments and lock them before rebuilding the sequence.",
+        );
+      const lost = before.shots.filter(
+        (old) =>
+          (old.framing || old.tone) &&
+          !next.shots.some(
+            (s) =>
+              s.id === old.id &&
+              s.framing === old.framing &&
+              s.tone === old.tone,
+          ),
+      );
+      if (lost.length)
+        edits.push(
+          "Rebuild replaces picture adjustments on " +
+            lost.length +
+            " shots. Lock them first to preserve their settings.",
+        );
+      rebuilt = true;
+    }
+    if (
+      mask?.task !== "remove" &&
+      before.shots.some(
+        (x) => x.mask && !next.shots.some((y) => y.id === x.id && y.mask),
+      )
     )
       throw Error(
         "This would discard a mask. Lock the masked shot or remove its mask first.",
       );
-    next = result[0];
-    edits.push(...result[1].split("\n"));
+    if (
+      next.shots.reduce((sum, s) => sum + (s.mask?.frames.length ?? 0), 0) > 480
+    )
+      throw Error("Mask data limit reached. Remove an unused mask first.");
+    const unique = [...notes];
+    const description =
+      unique.length > 3
+        ? unique.slice(0, 2).join(" · ") + " · " + unique.length + " variations"
+        : unique.join(" · ");
+    edits.push(...((local ? label + " · " : "") + description).split("\n"));
   }
   if (JSON.stringify(next) === JSON.stringify(p))
     throw Error("Those settings are already applied.");
+  const preview = next.shots.flatMap((s, i) => (touched.has(s.id) ? [i] : []));
   return {
     base: p,
     next,
     edits,
     semantic: !!semantic.length,
-    focus: next.shots.find((x) => x.id === focusId)?.start,
+    focus: next.shots.find((x) => x.id === focus)?.start,
+    preview,
   };
 }

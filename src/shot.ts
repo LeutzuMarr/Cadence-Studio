@@ -10,11 +10,65 @@ export const defaultFraming: Framing = {
 };
 export const defaultTone: ShotTone = { exposure: 0, saturation: 100 };
 
+type Curve = NonNullable<Framing["curve"]>;
+export const curves: Record<string, Curve | undefined> = {
+  Linear: undefined,
+  "Ease in": [0, 1 / 3],
+  "Ease out": [2 / 3, 1],
+  Smooth: [0, 1],
+};
+export function curveName(c?: Curve) {
+  if (!c) return "Linear";
+  return (
+    Object.keys(curves).find((key) =>
+      curves[key]?.every((v, i) => Math.abs(v - c[i]) < 1e-10),
+    ) ?? "Custom"
+  );
+}
+export function progressAt(c: Curve | undefined, t: number) {
+  const x = clamp(t, 0, 1);
+  if (!c) return x;
+  return clamp(x ** 3 + 3 * x * (1 - x) * ((1 - x) * c[0] + x * c[1]), 0, 1);
+}
+
+// Subdivide the progress polynomial at the cut, then normalize both halves
+// to their new endpoint poses. Reapplying an entire ease to each half would
+// introduce a false pause and change the visible frames around every split.
+export function splitMotion(
+  s: Shot,
+  at: number,
+): [Framing | undefined, Framing | undefined] {
+  const f = s.framing;
+  if (!f?.end) return [f, f];
+  const pose = poseAt(s, at);
+  const left = { ...f, end: pose },
+    right = { ...f, start: pose };
+  if (f.curve) {
+    const t = clamp((at - s.start) / (s.end - s.start), 0, 1);
+    const mix = (a: number, b: number) => a + (b - a) * t;
+    const [a, b] = f.curve;
+    const l = mix(0, a),
+      mid = mix(a, b),
+      r = mix(b, 1);
+    const l2 = mix(l, mid),
+      r2 = mix(mid, r),
+      u = mix(l2, r2);
+    left.curve = u > 0 ? [clamp(l / u, 0, 1), clamp(l2 / u, 0, 1)] : undefined;
+    right.curve =
+      u < 1
+        ? [clamp((r2 - u) / (1 - u), 0, 1), clamp((r - u) / (1 - u), 0, 1)]
+        : undefined;
+  }
+  return [left, right];
+}
+
 export function poseAt(shot: Shot, t: number): FramePose {
   const framing = shot.framing ?? defaultFraming;
   if (!framing.end) return framing.start;
-  const u = clamp((t - shot.start) / (shot.end - shot.start), 0, 1);
-  // Linear pose interpolation keeps the position continuous when a shot is split.
+  const u = progressAt(
+    framing.curve,
+    (t - shot.start) / (shot.end - shot.start),
+  );
   return {
     zoom: framing.start.zoom * (1 - u) + framing.end.zoom * u,
     x: framing.start.x * (1 - u) + framing.end.x * u,

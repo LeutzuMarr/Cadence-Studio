@@ -1,7 +1,7 @@
 import type { Plan, Shot, Style, Clip } from "./types";
 import { direct, preset } from "./engine.ts";
 import { normalizeEdit } from "./commands.ts";
-import { poseAt } from "./shot.ts";
+import { splitMotion } from "./shot.ts";
 export const styles = ["Cinematic", "Travel", "Energetic", "Moody"];
 export function recut(p: Plan, style: Style, duration = p.duration) {
   const locked = p.shots.filter((s) => s.locked);
@@ -16,7 +16,11 @@ export function recut(p: Plan, style: Style, duration = p.duration) {
       style,
       shots: p.shots
         .filter((q) => q.start < duration)
-        .map((q) => ({ ...q, end: Math.min(duration, q.end) })),
+        .map((q) =>
+          q.end > duration
+            ? { ...q, end: duration, framing: splitMotion(q, duration)[0] }
+            : q,
+        ),
       words: p.words
         .filter((w) => w.start < duration)
         .map((w) => ({ ...w, end: Math.min(duration, w.end) })),
@@ -110,11 +114,14 @@ export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
       ];
     const parts = label.split(/\s+/),
       dt = (s.end - s.start) / parts.length;
+    const kept = p.words.filter((w) => w.end <= s.start || w.start >= s.end);
+    if (kept.length + parts.length > 4000)
+      throw Error("Keep at most 4,000 caption words.");
     return [
       {
         ...p,
         words: [
-          ...p.words.filter((w) => w.end <= s.start || w.start >= s.end),
+          ...kept,
           ...parts.map((text, i) => ({
             text,
             start: s.start + i * dt,
@@ -191,9 +198,7 @@ export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
         {
           ...x,
           end: b,
-          ...(x.framing?.end
-            ? { framing: { ...x.framing, end: poseAt(x, b) } }
-            : {}),
+          ...(x.framing?.end ? { framing: splitMotion(x, b)[0] } : {}),
         },
         {
           ...x,
@@ -208,6 +213,7 @@ export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
         },
       ];
     });
+    if (shots.length > 400) throw Error("The shot limit is 400.");
     if (!count)
       throw Error("No more unlocked beats with room for a cut near the peak.");
     return [{ ...p, shots }, "Added " + count + " cuts around the music peak."];
@@ -286,11 +292,7 @@ export function splitShot(p: Plan, s: Shot, t: number, snap = true): Plan {
     " at " +
     cut.toFixed(2) +
     "s. Source timing preserved.";
-  const cutPose = s.framing?.end ? poseAt(s, cut) : undefined;
-  const firstFraming =
-    cutPose && s.framing ? { ...s.framing, end: cutPose } : s.framing;
-  const secondFraming =
-    cutPose && s.framing ? { ...s.framing, start: cutPose } : s.framing;
+  const [firstFraming, secondFraming] = splitMotion(s, cut);
   const other = {
     ...s,
     ...(secondFraming ? { framing: secondFraming } : {}),
