@@ -59,6 +59,7 @@ export function swap(p: Plan, s: Shot, clip?: Clip) {
         ? {
             ...s,
             clipId: c.id,
+            mask: undefined,
             offset,
             reason:
               (clip ? "Manual selection." : "Sharpest available alternative.") +
@@ -201,6 +202,7 @@ export function command(p: Plan, text: string, shot: Shot): [Plan, string] {
           start: b,
           id: "beat-" + crypto.randomUUID(),
           clipId: next.id,
+          mask: undefined,
           offset: 0,
           reason: "Added a beat cut in the peak section.",
         },
@@ -327,11 +329,11 @@ export function cutBounds(p: Plan, index: number) {
   if (!clip) return;
   const min = Math.max(
     left.start + Math.min(0.35, left.end - left.start),
-    right.start - right.offset,
+    right.mask ? right.start : right.start - right.offset,
   );
   const max = Math.min(
     right.end - Math.min(0.35, right.end - right.start),
-    left.start + clip.duration - left.offset,
+    left.mask ? left.end : left.start + clip.duration - left.offset,
   );
   if (max - min < 0.001) return;
   return { min, max, at: left.end };

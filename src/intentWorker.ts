@@ -1,3 +1,4 @@
+import { examples } from "./creative";
 import { env, pipeline } from "@huggingface/transformers";
 import ort from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url";
 env.allowLocalModels = true;
@@ -19,10 +20,25 @@ async function load() {
     const v = await model(text, { pooling: "mean", normalize: true });
     return v.tolist() as number[][];
   }
+  const phrases = Object.entries(examples).flatMap(([tool, lines]) =>
+    lines.map((text) => ({ tool, text })),
+  );
+  const extra = [];
+  for (let i = 0; i < phrases.length; i += 8) {
+    const chunk = phrases.slice(i, i + 8),
+      vectors = await embed(chunk.map((p) => p.text));
+    extra.push(
+      ...chunk.map((p, j) => ({
+        tool: p.tool,
+        v: vectors[j].map((v) => Math.round(v * 10000)),
+      })),
+    );
+  }
+  const expanded = [...bank, ...extra];
   return async (queries: string[]) =>
     (await embed(queries)).map((vec) => {
       const scores = new Map<string, number>();
-      bank.forEach(({ tool: k, v }) => {
+      expanded.forEach(({ tool: k, v }) => {
         scores.set(
           k,
           Math.max(

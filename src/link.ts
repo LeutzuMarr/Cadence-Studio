@@ -475,6 +475,16 @@ export function report(p: Plan) {
           s.offset.toFixed(2) +
           "s",
         s.reason,
+        ...(s.mask
+          ? [
+              "Subject mask · " +
+                s.mask.effect +
+                " · " +
+                s.mask.frames.length +
+                " samples · " +
+                (s.mask.enabled ? "enabled" : "bypassed"),
+            ]
+          : []),
         ...(s.framing || s.tone
           ? [
               `Shot attributes: ${s.framing?.mode ?? "auto"}, zoom ${s.framing?.start.zoom ?? 1}×${s.framing?.end ? " → " + s.framing.end.zoom + "×" : ""}, ${s.framing?.flip ? "mirrored, " : ""}exposure ${s.tone?.exposure ?? 0} EV, saturation ${s.tone?.saturation ?? 100}%`,
@@ -495,7 +505,7 @@ export async function editorPackage(
     readable = phrases(words, p.format === "9:16");
   const files: Record<string, string> = {
     "plan.json": json(p),
-    "style.json": json(p.style),
+    "style.json": json({ ...p.style, grade: p.grade }),
     "shot-attributes.json": json({
       version: 1,
       note: "Browser crop, pose animation and color recipe. Apply manually in native editors; XML/EDL contain cuts only.",
@@ -506,6 +516,7 @@ export async function editorPackage(
         end: s.end,
         framing: s.framing ?? defaultFraming,
         tone: s.tone ?? defaultTone,
+        mask: s.mask,
       })),
     }),
     "conform.json": json(c),
@@ -584,7 +595,7 @@ export async function editorPackage(
             "For linked picture and stereo sound try timeline-mix.xml. Relink mix.wav at package root and the prepared MOV files inside Media. Use timeline.xml and place mix.wav at sequence start if audio tracks do not import as expected. Keep separate stems muted when the master plays.",
           ]
         : []),
-      "Shot framing, motion and color are preserved in plan.json and shot-attributes.json. Native XML/EDL and scripts do not automatically apply these picture adjustments; use the browser render or recreate them in the host.",
+      "Shot framing, motion, color and subject masks are preserved in plan.json and shot-attributes.json. Film grade is included in style.json. Native XML/EDL and scripts do not automatically apply these picture adjustments; use the browser render or recreate them in the host.",
       "Host checks are simulated. Test on a duplicate project.",
       instructions,
     ].join("\n\n"),

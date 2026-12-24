@@ -64,6 +64,7 @@ export type Shot = {
   dark?: boolean;
   framing?: Framing;
   tone?: ShotTone;
+  mask?: import("./mask").SubjectMask;
 };
 export type Word = { text: string; start: number; end: number };
 export type Plan = {
@@ -72,6 +73,7 @@ export type Plan = {
   music: Music;
   shots: Shot[];
   style: Style;
+  grade?: import("./grade").Grade;
   title: string;
   logline: string;
   suggestion: string;

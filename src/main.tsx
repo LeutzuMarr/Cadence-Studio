@@ -1,3 +1,8 @@
+import { GradePanel } from "./GradePanel";
+import { MaskPanel } from "./MaskPanel";
+import { detector } from "./detect";
+import { collectMedia, maxClips, mediaKind } from "./importQueue";
+import { ImportList } from "./ImportList";
 import { splitPoint, splitShot } from "./actions";
 import { Scissors, Crop, Keyboard, Repeat } from "lucide-react";
 import { ShotControls, type ShotAttributes } from "./ShotControls";
@@ -25,7 +30,6 @@ import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowUpRight,
   ArrowRight,
-  ArrowUp,
   Play,
   Pause,
   Plus,
@@ -95,7 +99,7 @@ import { social, report, editorPackage } from "./link";
 import "./base.css";
 import "./studio.css";
 const formats = ["16:9", "9:16", "1:1"] as const;
-const maxClips = 60;
+
 const maxAudioBytes = 100 * 1024 * 1024;
 const panels = [
   "Director",
@@ -385,6 +389,15 @@ function Timeline({
                   }
                 >
                   <b>{s.locked ? <LockKeyhole /> : pad(i + 1)}</b>
+                  {s.mask?.enabled && (
+                    <span
+                      className="maskTag"
+                      title="Subject mask active"
+                      aria-hidden="true"
+                    >
+                      <ScanLine />
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -470,11 +483,14 @@ function App() {
     [drag, dragging] = useState(false),
     [detail, inspect] = useState<Clip>(),
     [download, ready] = useState<{ file: Blob; name: string }>();
+  const [compare, setCompare] = useState(0);
+  const [gradeMode, grading] = useState(false);
   const [copied, setCopied] = useState<ShotAttributes>();
   const [loopShot, setLoopShot] = useState(false);
   const playGate = useRef<Promise<void> | undefined>(undefined);
   const editGroup = useRef<{ key: string; at: number } | undefined>(undefined);
   const [dismissed, dismiss] = useState(false);
+  const [issues, setIssues] = useState(new Map<File, string>());
   const [importing, setImporting] = useState(false);
   const importController = useRef<AbortController>(null);
   const [draft, offer] = useState<string | null>(null),
@@ -503,6 +519,7 @@ function App() {
     controller = useRef<AbortController>(null),
     timer = useRef<number>(0),
     mode = useRef(false);
+  const detect = detector((id) => assets.current[id].url);
   const s = p && current(p, t),
     clip = p?.clips.find((c) => c.id === s?.clipId),
     index = p && s ? p.shots.indexOf(s) : 0;
@@ -538,6 +555,15 @@ function App() {
   }
   function commit(next: Plan, info = "", group?: string) {
     if (next === p) return;
+    if (
+      next.shots.reduce(
+        (sum, shot) => sum + (shot.mask?.frames.length ?? 0),
+        0,
+      ) > 480
+    ) {
+      notify("Mask data limit reached. Remove an unused mask first.");
+      return;
+    }
     const now = performance.now();
     const merge =
       group &&
@@ -638,18 +664,19 @@ function App() {
       wait("");
     }
   }
-  async function readStyle(f: File) {
+  async function readStyle(f: File, signal?: AbortSignal) {
     const url = URL.createObjectURL(f);
     try {
-      if (f.type.startsWith("image")) {
+      if (mediaKind(f) === "image") {
         const im = new Image();
         im.src = url;
         await im.decode();
+        signal?.throwIfAborted();
         return await analyzeReference(im);
       }
-      const v = await video(url);
+      const v = await video(url, signal);
       try {
-        return await analyzeReference(v);
+        return await analyzeReference(v, signal);
       } finally {
         v.removeAttribute("src");
         v.load();
@@ -673,6 +700,7 @@ function App() {
     importController.current = ctl;
     note("");
     setImporting(true);
+    if (!demo) setIssues(new Map());
     const sources = demo
       ? Array.from({ length: 6 }, (_, i) => ({
           name: pad(i + 1) + ".webm",
@@ -718,6 +746,30 @@ function App() {
             buf.getChannelData(1).subarray(0, windowBuf.length),
             1,
           );
+        // Probe once, serially. Reuse opened elements for sampling and playback.
+        // Report the entire bad batch before starting expensive vision inference.
+        const failed = new Map<File, string>();
+        for (const [i, item] of sources.entries()) {
+          ctl.signal.throwIfAborted();
+          wait("Checking clips · " + (i + 1) + " / " + sources.length);
+          try {
+            const v = await video(item.url, ctl.signal);
+            media["v" + i] = { video: v, thumb: "", url: item.url };
+          } catch (e) {
+            ctl.signal.throwIfAborted();
+            if (demo)
+              throw Error("Couldn't read " + item.name + ". Retry the demo.");
+            failed.set(
+              files[i],
+              e instanceof Error ? e.message : "Try H.264 MP4 or WebM.",
+            );
+          }
+        }
+        ctl.signal.throwIfAborted();
+        if (failed.size) {
+          setIssues(failed);
+          throw Error("Review flagged clips before importing.");
+        }
         const data = analyzeMusic(windowBuf, demo ? "Dawn.wav" : song!.name);
         const clips: Clip[] = [];
         for (const [i, item] of sources.entries()) {
@@ -725,32 +777,31 @@ function App() {
           ctl.signal.throwIfAborted();
           const id = "v" + i;
           try {
-            const v = await video(item.url);
-            // Register immediately, so cancellation or failed analysis releases
-            // even media that has not yet produced a thumbnail.
-            media[id] = { video: v, thumb: "", url: item.url };
+            const v = media[id].video;
             const c = await analyzeClip(v, id, item.name, ctl.signal);
             const best = c.moments.reduce((a, b) =>
               a.score > b.score ? a : b,
             );
-            await seek(v, best.time);
+            await seek(v, best.time, ctl.signal);
             ctl.signal.throwIfAborted();
             media[id].thumb = thumb(v);
             clips.push(c);
           } catch (e) {
             ctl.signal.throwIfAborted();
+            const message =
+              e instanceof Error ? e.message : "Try H.264 MP4 or WebM.";
+            if (!demo) setIssues(new Map([[files[i], message]]));
             throw Error(
-              "Couldn't read " +
-                item.name +
-                ". Remove it or convert to H.264 MP4 or WebM, then retry. " +
-                (e instanceof Error ? e.message : ""),
+              demo
+                ? "Couldn't read " + item.name + ". " + message
+                : "Review flagged clips before importing.",
             );
           }
         }
         wait("Directing the first cut");
         const look =
           !demo && !sequence && ref
-            ? await readStyle(ref)
+            ? await readStyle(ref, ctl.signal)
             : preset(demo ? "Cinematic" : style);
         ctl.signal.throwIfAborted();
         let plan = direct(
@@ -773,6 +824,8 @@ function App() {
         history([]);
         editGroup.current = undefined;
         setCopied(undefined);
+        setCompare(0);
+        grading(false);
         setLoopShot(false);
         redo([]);
         open("");
@@ -784,6 +837,7 @@ function App() {
         answer("");
         ready(undefined);
         add([]);
+        setIssues(new Map());
         track(undefined);
         reference(undefined);
         select(0);
@@ -810,41 +864,13 @@ function App() {
     wait("Stopping import…");
   }
   function collect(list: File[]) {
-    const tracks = list.filter(
-      (f) =>
-        f.type.startsWith("audio") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(f.name),
-    );
-    if (tracks.length > 1)
-      notify("Using the first soundtrack. Choose Add song to change it.");
-    if (tracks.length) track(tracks[0]);
-    const videos = list.filter(
-      (f) =>
-        f.type.startsWith("video") || /\.(mov|webm|mp4|m4v)$/i.test(f.name),
-    );
-    const photo = list.find((f) => f.type.startsWith("image"));
-    if (photo) reference(photo);
-    if (
-      new Set([...files, ...videos].map((f) => f.name)).size <
-      files.length + videos.length
-    )
-      notify("Duplicate names detected. Rename duplicate files to keep both.");
-    if (!videos.length && !tracks.length && !photo)
-      notify("Drop video files and one song.");
-    const selected = [
-      ...new Map(
-        [
-          ...files,
-          ...videos.filter((v) => !files.some((o) => o.name === v.name)),
-        ].map((f) => [f.name, f]),
-      ).values(),
-    ];
-    if (selected.length > maxClips) {
-      notify(
-        "This project supports up to " +
-          maxClips +
-          " clips. Select a smaller batch.",
-      );
-    } else add(selected);
+    safe(() => {
+      const batch = collectMedia(files, list);
+      if (batch.song) track(batch.song);
+      if (batch.image) reference(batch.image);
+      add(batch.files);
+      notify(batch.message);
+    });
     open("New project");
   }
   useEffect(() => {
@@ -860,7 +886,27 @@ function App() {
           return seek(v, s.offset + t - s.start, scrub.signal);
       })
       .then(() => {
-        if (valid && !mode.current) paint(c, p, v, t, s, raw);
+        if (!valid || mode.current) return;
+        const comparing = !raw && panel === "Style" && gradeMode && compare;
+        paint(
+          c,
+          comparing ? { ...p, words: [], showTitle: false } : p,
+          v,
+          t,
+          s,
+          raw,
+        );
+        if (comparing) {
+          const original = document.createElement("canvas");
+          paint(original, p, v, t, s, true);
+          const g = c.getContext("2d")!,
+            x = Math.round((c.width * compare) / 100);
+          g.save();
+          g.drawImage(original, 0, 0, x, c.height, 0, 0, x, c.height);
+          g.fillStyle = "#ffd362";
+          g.fillRect(x, 0, 2, c.height);
+          g.restore();
+        }
       })
       .catch((e) => {
         if (valid) fail(e);
@@ -869,7 +915,7 @@ function App() {
       valid = false;
       scrub.abort();
     };
-  }, [p, t, running, rendering, raw, s]);
+  }, [p, t, running, rendering, raw, s, compare, gradeMode, panel]);
   async function perform(recordFilm = false, all = false) {
     if (!p || !canvas.current || !music.current) return;
     if (mode.current) {
@@ -1605,6 +1651,11 @@ function App() {
                           {stamp(s.offset)} —{" "}
                           {stamp(s.offset + s.end - s.start)}
                         </small>
+                        {s.mask && (
+                          <small>
+                            Changing the source start clears this mask.
+                          </small>
+                        )}
                         {s.locked ? (
                           <p>Unlock this shot to adjust it.</p>
                         ) : clip.duration - (s.end - s.start) > 0.01 ? (
@@ -1622,6 +1673,7 @@ function App() {
                                       ? {
                                           ...s,
                                           offset,
+                                          mask: undefined,
                                           reason:
                                             "Source adjusted manually. Beat boundaries preserved.",
                                         }
@@ -1667,6 +1719,14 @@ function App() {
                   {panel === "Shot" && (
                     <ShotControls
                       key={s.id}
+                      maskPanel={
+                        <MaskPanel
+                          p={p}
+                          index={index}
+                          detect={detect}
+                          commit={commit}
+                        />
+                      }
                       p={p}
                       index={index}
                       thumb={assets.current[s.clipId].thumb}
@@ -1691,7 +1751,7 @@ function App() {
                   {panel === "Style" && (
                     <>
                       <div className="row">
-                        <h2>Style DNA</h2>
+                        <h2>{gradeMode ? "Color grading" : "Style DNA"}</h2>
                         <span className="spacer" />
                         <button
                           className={"tiny " + (raw ? "on" : "")}
@@ -1704,85 +1764,118 @@ function App() {
                           {raw ? "Show grade" : "See original"}
                         </button>
                       </div>
-                      <h3>
-                        {p.style.preset} · {p.style.pace.toFixed(1)}s pacing
-                      </h3>
-                      <div className="palette">
-                        {p.style.palette.map((color, i) => (
-                          <span
-                            title={color}
-                            key={i}
-                            style={{ background: color }}
-                          />
-                        ))}
-                      </div>
-                      <FileButton
-                        label="Match a reference"
-                        accept="image/*,video/*"
-                        choose={([f]) =>
-                          job("Reading reference frames", async () => {
-                            commit(
-                              recut(p, await readStyle(f)),
-                              "Reference applied",
-                            );
-                          })
-                        }
-                      />
-                      <Line
-                        name="Grade strength"
-                        min={0}
-                        max={100}
-                        value={p.style.strength}
-                        change={(strength) => recipe({ strength })}
-                      />
-                      <Line
-                        name="Warmth"
-                        min={-100}
-                        max={100}
-                        value={p.style.warmth}
-                        change={(warmth) => recipe({ warmth })}
-                      />
-                      <Line
-                        name="Contrast"
-                        min={60}
-                        max={160}
-                        value={p.style.contrast}
-                        change={(contrast) => recipe({ contrast })}
-                      />
-                      <Line
-                        name="Grain"
-                        min={0}
-                        max={100}
-                        value={p.style.grain}
-                        change={(grain) => recipe({ grain })}
-                      />
-                      {!p.ordered && (
-                        <Line
-                          name="Target shot length (s)"
-                          min={0.6}
-                          max={5}
-                          step={0.1}
-                          value={p.style.pace}
-                          change={(pace) =>
-                            safe(() => commit(recut(p, { ...p.style, pace })))
-                          }
-                        />
-                      )}
-                      <label>
-                        Transition
-                        <select
-                          value={p.style.transition}
-                          onChange={(e) =>
-                            recipe({
-                              transition: e.target.value as Style["transition"],
-                            })
-                          }
+                      <div className="row segments gradeNav">
+                        <button
+                          aria-pressed={!gradeMode}
+                          onClick={() => grading(false)}
                         >
-                          <option value="cut">Hard cut</option>
-                          <option value="fade">Frame dissolve</option>
-                          <option value="flash">Flash</option>
-                        </select>
-                      </label>
+                          Style DNA
+                        </button>
+                        <button
+                          aria-pressed={gradeMode}
+                          onClick={() => grading(true)}
+                        >
+                          Color grading
+                        </button>
+                      </div>
+                      {gradeMode ? (
+                        <GradePanel
+                          split={compare}
+                          setSplit={(value) => {
+                            stop();
+                            before(false);
+                            setCompare(value);
+                          }}
+                          canvas={canvas.current}
+                          p={p}
+                          commit={commit}
+                        />
+                      ) : (
+                        <>
+                          <h3>
+                            {p.style.preset} · {p.style.pace.toFixed(1)}s pacing
+                          </h3>
+                          <div className="palette">
+                            {p.style.palette.map((color, i) => (
+                              <span
+                                title={color}
+                                key={i}
+                                style={{ background: color }}
+                              />
+                            ))}
+                          </div>
+                          <FileButton
+                            label="Match a reference"
+                            accept="image/*,video/*"
+                            choose={([f]) =>
+                              job("Reading reference frames", async () => {
+                                commit(
+                                  recut(p, await readStyle(f)),
+                                  "Reference applied",
+                                );
+                              })
+                            }
+                          />
+                          <Line
+                            name="Grade strength"
+                            min={0}
+                            max={100}
+                            value={p.style.strength}
+                            change={(strength) => recipe({ strength })}
+                          />
+                          <Line
+                            name="Warmth"
+                            min={-100}
+                            max={100}
+                            value={p.style.warmth}
+                            change={(warmth) => recipe({ warmth })}
+                          />
+                          <Line
+                            name="Contrast"
+                            min={60}
+                            max={160}
+                            value={p.style.contrast}
+                            change={(contrast) => recipe({ contrast })}
+                          />
+                          <Line
+                            name="Grain"
+                            min={0}
+                            max={100}
+                            value={p.style.grain}
+                            change={(grain) => recipe({ grain })}
+                          />
+                          {!p.ordered && (
+                            <Line
+                              name="Target shot length (s)"
+                              min={0.6}
+                              max={5}
+                              step={0.1}
+                              value={p.style.pace}
+                              change={(pace) =>
+                                safe(() =>
+                                  commit(recut(p, { ...p.style, pace })),
+                                )
+                              }
+                            />
+                          )}
+                          <label>
+                            Transition
+                            <select
+                              value={p.style.transition}
+                              onChange={(e) =>
+                                recipe({
+                                  transition: e.target
+                                    .value as Style["transition"],
+                                })
+                              }
+                            >
+                              <option value="cut">Hard cut</option>
+                              <option value="fade">Frame dissolve</option>
+                              <option value="flash">Flash</option>
+                            </select>
+                          </label>
+                        </>
+                      )}
                     </>
                   )}
                   {panel === "Sound" && (
@@ -2074,9 +2167,11 @@ function App() {
                       <Proposal
                         p={p}
                         t={t}
+                        detect={detect}
                         quick={send}
-                        apply={(n, info) => {
+                        apply={(n, info, focus) => {
                           commit(n);
+                          if (focus !== undefined) tick(focus + 0.001);
                           answer(info);
                         }}
                       />
@@ -2086,7 +2181,11 @@ function App() {
                       </small>
                       <details className="trim">
                         <summary>Command examples</summary>
-                        <p>English: Set music volume to 40%; Format 9:16</p>
+                        <p>Mask the subject on shot 2; Slow zoom in shot 2</p>
+                        <p>Match exposure; Warm grade; Highlights -15</p>
+                        <p>Maschează subiectul; Zoom in lent</p>
+                        <p>Italiano · Sfoca lo sfondo</p>
+                        <p>English · Set music volume to 40%; Format 9:16</p>
                         <p>Română: Taie 4 secunde; Culori mai calde</p>
                         <p>Italiano: Volume musica 40%; Taglia 4 secondi</p>
                         <small>
@@ -2239,35 +2338,20 @@ function App() {
                     />
                   </div>
                   {files.length > 0 && (
-                    <div
-                      className="files"
-                      aria-label={`${files.length} selected clips`}
-                    >
-                      {files.map((f, i) => (
-                        <div className="row" key={f.name}>
-                          <span>{f.name}</span>
-                          {ordered && i > 0 && (
-                            <Icon
-                              name={"Move up " + f.name}
-                              go={() => {
-                                const list = [...files];
-                                list.splice(i, 1);
-                                list.splice(i - 1, 0, f);
-                                add(list);
-                              }}
-                            >
-                              <ArrowUp />
-                            </Icon>
-                          )}
-                          <Icon
-                            name={"Remove " + f.name}
-                            go={() => add(files.filter((x) => x !== f))}
-                          >
-                            <X />
-                          </Icon>
-                        </div>
-                      ))}
-                    </div>
+                    <ImportList
+                      files={files}
+                      ordered={ordered}
+                      issues={issues}
+                      notify={notify}
+                      change={(next) => {
+                        add(next);
+                        setIssues(
+                          new Map(
+                            [...issues].filter(([file]) => next.includes(file)),
+                          ),
+                        );
+                      }}
+                    />
                   )}
                   {song && (
                     <small>
@@ -2320,7 +2404,9 @@ function App() {
                   )}
                   <button
                     className="btn primary full"
-                    disabled={!files.length || !song || importing}
+                    disabled={
+                      !files.length || !song || importing || !!issues.size
+                    }
                     onClick={() => build()}
                   >
                     {ordered ? "Assemble sequence" : "Create first cut"}{" "}
@@ -2425,6 +2511,9 @@ function App() {
                       </button>
                     )}
                     <p>
+                      {p.shots.some((s) => s.mask)
+                        ? "Saved plans and drafts include low-resolution mask silhouettes. "
+                        : ""}
                       Keep the original files. To resume, load the same clips
                       and song, then restore your edit plan here. Add a recorded
                       voice again if needed.
@@ -2638,7 +2727,11 @@ function App() {
                           onClick={() =>
                             [
                               () => save(blob(p), "edit-plan.json"),
-                              () => save(blob(p.style), "style.json"),
+                              () =>
+                                save(
+                                  blob({ ...p.style, grade: p.grade }),
+                                  "style.json",
+                                ),
                               () => save(new Blob([report(p)]), "report.txt"),
                               () => open("Cadence Link"),
                             ][i]()

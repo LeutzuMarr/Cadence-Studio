@@ -663,7 +663,7 @@ nav button[aria-pressed="true"] {
 }
 textarea,
 select,
-input:not([type="checkbox"], [type="range"]) {
+input:not([type="checkbox"], [type="range"], [hidden]) {
   display: block;
   min-width: 0;
   width: 100%;
@@ -1816,4 +1816,158 @@ nav button:hover,
 }
 .keyboardGuide dd {
   margin: 0;
+}
+
+/* Import recovery */
+.dialog {
+  overflow-wrap: anywhere;
+}
+.importList {
+  font-size: 13px;
+}
+.importList .files {
+  max-height: min(27dvh, 230px);
+  margin-top: 6px;
+}
+.importList .take {
+  border-bottom: 1px solid var(--line);
+  padding-inline: 5px;
+}
+.importList .take:focus {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+.importList .row {
+  gap: 4px;
+  border-bottom: none;
+}
+.importList .row .row {
+  padding: 0;
+  flex-shrink: 0;
+}
+.importList .tiny {
+  min-height: 32px;
+  color: #ffda74;
+}
+.importList .issue,
+.importList [role="alert"] {
+  color: #ffc0a5;
+  font-size: 13px;
+}
+.importList .issue {
+  padding: 0 5px 6px;
+}
+.importList .take:has(.issue) {
+  background: #422920;
+}
+
+/* Color workspace */
+.grading {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.grading svg[role="img"],
+.grading img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  background: #111210;
+  border: 1px solid var(--line);
+  padding: 6px;
+  max-height: 142px;
+  object-fit: contain;
+}
+.grading .adjustLine {
+  display: grid;
+  gap: 5px;
+}
+.grading .adjustLine b,
+.maskPanel .adjustLine b {
+  font-variant-numeric: tabular-nums;
+  color: #ffda74;
+}
+.grading .shotButtons {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.grading .shotButtons button {
+  font-size: 11px;
+  padding: 8px 0;
+}
+.grading .shotButtons button[aria-pressed="true"] {
+  border-color: var(--sun);
+  color: #ffda74;
+}
+.grading input[type="range"] {
+  accent-color: #edb626;
+}
+.grading .adjustLine:nth-last-of-type(4) input {
+  background: linear-gradient(90deg, #688dd9, #ffc67a);
+}
+.grading .adjustLine:nth-last-of-type(3) input {
+  background: linear-gradient(90deg, #63bb8b, #e096d9);
+}
+.maskPanel .row label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.maskPanel .segments button,
+.gradeNav button {
+  min-height: 32px;
+}
+.creativeExamples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.creativeExamples button.tiny {
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #302f2b;
+  border: 1px solid #494840;
+  color: #efece4;
+}
+.creativeExamples button.tiny:hover {
+  color: #ffda74;
+  border-color: #96762b;
+}
+.grading select {
+  width: auto;
+  max-width: 65%;
+  font-size: 12px;
+}
+.compareRow {
+  justify-content: space-between;
+}
+.compareRow label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.compareRow input[type="range"] {
+  width: 50%;
+}
+.maskPanel label select {
+  width: 100%;
+  max-width: 100%;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.strip .maskTag {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  color: #ffdb75;
+  background: #161512da;
+  padding: 3px;
+  border-radius: 4px;
+}
+.strip .maskTag svg {
+  height: 13px;
+  width: 13px;
 }

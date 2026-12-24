@@ -9,7 +9,40 @@ const pose = z.object({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
 });
+const signed = z.number().min(-100).max(100);
+const pct = z.number().min(0).max(100);
+const mask = z.object({
+  enabled: z.boolean(),
+  subject: z.boolean(),
+  effect: z.enum(["blur", "mono", "black", "dark", "matte"]),
+  threshold: z.number().min(5).max(95),
+  amount: pct,
+  feather: z.number().min(0).max(32),
+  frames: z
+    .array(
+      z.object({
+        at: z.number().nonnegative(),
+        alpha: z
+          .string()
+          .length(6144)
+          .regex(/^[A-Za-z0-9+/]+$/),
+      }),
+    )
+    .min(1)
+    .max(25),
+});
 const data = z.object({
+  grade: z
+    .object({
+      shadows: signed,
+      midtones: signed,
+      highlights: signed,
+      temperature: signed,
+      tint: signed,
+      fade: pct,
+      vignette: pct,
+    })
+    .optional(),
   ordered: z.boolean().optional(),
   clips: z
     .array(
@@ -57,6 +90,7 @@ const data = z.object({
         role: name,
         reason: z.string().max(2000),
         locked: z.boolean(),
+        mask: mask.optional(),
         dark: z.boolean().optional(),
         framing: z
           .object({
@@ -115,6 +149,10 @@ export async function restore(file: File, p: Plan): Promise<Plan> {
     )
       throw Error("Missing original footage. Open the same clips first.");
     if (
+      s.mask?.frames.some(
+        (f, j, list) =>
+          f.at > src.duration + 0.001 || (j > 0 && f.at <= list[j - 1].at),
+      ) ||
       s.end <= s.start ||
       Math.abs((saved.shots[i - 1]?.end ?? 0) - s.start) > 0.001 ||
       s.offset + s.end - s.start > src.duration + 0.002
@@ -135,5 +173,11 @@ export async function restore(file: File, p: Plan): Promise<Plan> {
     throw Error("Invalid timeline.");
   // A plan may come from an older release without an ordered flag.
   // Treat it as automatic instead of inheriting the import mode.
-  return { ...p, ...saved, ordered: saved.ordered ?? false, shots };
+  return {
+    ...p,
+    ...saved,
+    grade: saved.grade,
+    ordered: saved.ordered ?? false,
+    shots,
+  };
 }
