@@ -18,6 +18,19 @@ For your own media, choose New project, add up to 60 clips with unique filenames
 
 The project lives in memory by default. Open the title menu to save the plan before closing, or opt into on-device autosave (metadata, text and any sampled mask silhouettes). Reopen the same project and select Restore draft. Restore validates source identifiers, names, dimensions, timing and caption boundaries. Reopen the same clips and music or use the bundled demo, then restore the JSON via the title menu. Recorded voice must be reattached. A plan includes filenames, text, metadata and any low-resolution foreground silhouettes. It does not embed the source video. Only share exports you intend to disclose.
 
+## Fine-tune a cut without changing film length
+
+Open **Shot → Precision timing** and pick one shot. Each button press makes a single undoable edit. The readout shows the new interval in seconds. Use Tab and Enter to adjust it from the keyboard.
+
+| Goal | Tool | What stays fixed |
+| --- | --- | --- |
+| Start the action a little later in the source clip | Slip later | Both cuts and neighboring shots |
+| Move the whole shot to the next beat | Slide → Nearest beat → Slide later | The selected source frames, shot duration and outer edges of the neighboring shots |
+
+One frame means 1/24 second on the export clock. A phone clip can have a different frame rate. The 0.25-second step is useful for larger changes. Beat steps align the **start** of a slide with the previous or next estimated beat. Neither tool moves captions or the soundtrack. Check dialogue sync after editing.
+
+Slide needs two unlocked neighbors and enough source footage. It will not shorten either neighbor below 0.35 seconds or extend a masked neighbor. Motion on a trimmed neighbor runs over its new duration. Slip requires an unlocked shot without a mask. Both tools disable steps that do not fit. For a full-length ordered take, split or trim first to make room.
+
 ## Direct a look in your own words
 
 In **Copilot**, try “make the camera slowly move closer”, “make the lighting more consistent” or “prepare the film for a vertical reel”. A local sentence model matches English paraphrases to supported tools. Explicit commands cover additional Romanian and Italian phrases. Review the proposed changes, then confirm once or discard. A single Undo reverts the combined proposal. The matcher cannot invent arbitrary effects or identify particular people. Check the review before committing.

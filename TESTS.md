@@ -1,5 +1,13 @@
 # Verification • 23–24 December 2026
 
+## Precision timing · 24 December
+
+- Reproduced the 45 ms end clamp with the original 25 fps demo take 01.webm. A request at 5.999 s gave 5.955 s and a different frame. After the fix, the same request gave 5.999 s and the same canvas image as an independent browser seek.
+- Node 24 pure checks and TypeScript/Vite production build passed. Added 98 Slip/Slide plans spanning the available interval, restored from JSON, plus rejection checks for invalid times, locks, insufficient media and masks.
+- Local headless Chromium 158, production bundle. Existing 16 cases passed together in 3 minutes. The new tests/timing.spec.ts passed separately in 10.8 seconds. It uses actual demo files, keyboard operation, a locked neighbor, a one-frame slip and beat slide, Undo/Redo, downloaded plans, axe and panel width checks at 375, 820 and 1440 pixels. It compares a paused final frame with a separate decoder and renders a three-shot WebM. Viewport tests simulate device sizes.
+- FFmpeg decoded all five local VP8/Opus files without errors, including the 720 × 1280 adjusted export and the 1280 × 720 timing export (72 video frames at 24 fps, 3.020 s container). Three downloaded Link packages for the main demo, mask and motion cases passed the Python validator and Resolve dry run.
+- Resolve, Premiere and After Effects mocks ran with fixtures. No native host session, physical phone, external ASR or translation model was tested here. Frame steps are time offsets and cannot guarantee a different source frame on every input.
+
 ## Multi-shot direction and motion · 24 December
 
 - Complete local Chromium regression on the production bundle passed, 16/16 in 3.4 minutes. The separate 20-second export decoded to 480 VP8 frames. Its browser Link ZIP passed validation with 8 cuts, 43 markers and 22 words.
