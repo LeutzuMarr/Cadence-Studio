@@ -2,7 +2,17 @@
 
 David Catrina, solo, Open Innovation, ForgeHacks December 2026. Target ready 27 Dec 15:00 Europe/Rome; deadline 18:00 in the brief. Communicate in Romanian. Product and submission are English. Dark minimalist UI, Space Grotesk, Inter, Radix Sand and warm mustard. Client-only architecture, no user media uploads or paid inference keys.
 
+## Creative editing checkpoint (24 December)
+
+This batch includes import recovery plus U²-NetP subject masks, color grading, local semantic tools and comparison scopes. The branch is feat/subject-mask-dec24, based on c112889. The earlier connector 403 applied to the integration. The signed-in owner browser permitted branch creation and file uploads. Check the latest main, open PRs, CI and Vercel SHA before continuing. Use the source ZIP only if missing from Git. Read the limitations in README, VISION and LINK. The 125s demo demonstrates the core workflow, not these new tools. Do not publish the video or submit Devpost without explicit permission.
 Read README.md, PROGRESS.md, RELEASE.md, TESTS.md and DEMO-DAY.md first. Run `npm ci --ignore-scripts`, `npm run test:unit`, `npm run build`, then `npm test` with Chromium. The public repository includes the local model binaries; no secrets or dependencies. After build, use `npm run preview`. Exclude `dist/` from Git.
+
+
+## Import recovery checkpoint (24 December)
+
+Earlier local checkpoint. The integration returned HTTP 403. If main lacks this batch, use the Library archive Cadence-Studio-Import-Recovery-20261224.zip. Apply the enclosed patch on a clean branch after checking for new work. Never overlay the source folder onto a newer checkout.
+
+Base verified on main at c1128894b65c98298e4c575cc51b305904b7b948 (PR #3, Actions 51483549096 successful, Vercel production READY). The new batch adds early clip checks, repair in place, accessible order controls, exclusive media roles and cancellation of pending video loads and seeks. See src/importQueue.ts, src/ImportList.tsx and tests/import.spec.ts. The initial check cannot guarantee decoding of every frame. Audio decoding and an individual inference may still finish before cancellation takes effect. Check main, open PRs, CI and Vercel deployment SHA again before continuing. Prioritize a fresh browser pass with varied codecs and verify exports independently. The older submission and native editor gates below still apply.
 
 ## Refinement checkpoint
 

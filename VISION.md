@@ -19,3 +19,11 @@ The grade uses the median luminance of the selected shot plus a smaller continuo
 ## Reproduce
 
 Run `node scripts/check-vision.mjs` with Playwright Chromium installed, or set CHROMIUM_PATH to an installed executable. The check builds isolated modules, decodes the first original WebM, recognizes a balloon, loads both still and moving references and renders a portrait canvas. It checks crop bounds, repeatability, zero strength, highlight response and the fallback with blocked model requests. It does not test commercial NLE color management or hardware phone decoders.
+
+## Foreground masks · 24 December
+
+The mask worker runs the small U²-Net ONNX model in single-threaded WebAssembly. A separate muted decoder reads the shot at about four samples per second, capped at 25. One sample enters the worker at a time. Input RGB is normalized at 320 × 320. The first output map is reduced to a 96 × 96 4-bit alpha field. Near-empty and near-full maps are skipped. The edit is rejected if fewer than half of the requested maps survive. Cancel releases the worker and decoder.
+
+Rendering interpolates adjacent fields in source time. Crop and mirror geometry are shared with the picture. Threshold and feather apply before a selective effect. A split can reuse the same data. The editor limits new edits to 480 total samples including duplicates to leave space for project metadata. Fast motion, occlusion, thin features and crowded scenes remain challenging. Longer shots have lower temporal resolution. No face identity model or named-object selector is used.
+
+The global SDR grade uses per-channel lookup tables with weighted shadows, midtones, highlights, temperature, tint and fade, followed by a radial vignette. Exposure matching uses median sampled light and bounds each correction to ±0.55 EV. Luma and RGB scopes read a 120 × 66 preview at four updates per second. The split comparison is for paused review only.

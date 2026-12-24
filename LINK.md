@@ -56,3 +56,7 @@ From the source repository, run `node scripts/link_fixture.mjs` to build both fi
 ## Shot adjustment recipe (24 December)
 
 New packages include `shot-attributes.json` version 1. Each row has the plan shot ID, source clip ID, start/end in seconds, crop mode, normalized start and optional end pose (x/y in 0–1, zoom 1–3), horizontal flip, exposure in EV (-1 to +1) and saturation (0–200%). Missing adjustments are exported as defaults. The validator checks identity and consistency with plan.json. The XML/EDL and mocked Resolve/Adobe imports still carry cuts and markers; they do **not** apply the custom browser crop/keyframes/color automatically. Use the actual browser video output or recreate the recipe in the host. Native compatibility remains unverified.
+
+## Subject masks and color grading
+
+Masked shots include source-time alpha samples in plan.json and shot-attributes.json. Each sample has an at time in seconds and a Base64 alpha field. Decode it to 4,608 bytes for a 96 × 96 row-major map with two 4-bit values per byte, high nibble first. These silhouettes may reveal shapes from the scene. The thresholds, effect, selected region and feather are editable after restoring the plan. style.json also carries the global grade. Use the rendered movie to preserve browser effects. The desktop scripts import cuts and metadata without recreating the segmentation or color pipeline.
