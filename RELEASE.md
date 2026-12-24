@@ -2,6 +2,13 @@
 
 ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. Aim for 15:00 to leave submission time.
 
+## Precision timing gates (24 December)
+
+- [x] Verified PR #5 baseline, Git tree, [Actions](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51604687101) and READY production SHA aa45729.
+- [x] Unit suite, production build, 16 existing Chromium tests and the additional timing case locally. Decoded five WebM outputs with FFmpeg.
+- [ ] Verify the final PR tree and CI, then match the merged tree, deployment SHA and public app. Test Shot → Precision timing on the public alias before relying on it in a demo.
+- [ ] Recheck phone footage on the intended device. Native desktop imports and optional remote model downloads still need separate confirmation.
+
 ## Shot direction gates (24 December)
 
 - [x] Local Node 24 unit suite, production build and 16 of 16 Chromium cases passed.

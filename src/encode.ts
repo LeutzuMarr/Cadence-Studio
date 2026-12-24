@@ -62,7 +62,8 @@ export async function encode(
         s = current(p, t),
         v = assets[s.clipId].video;
       if (s !== last && last) prior.getContext("2d")!.drawImage(canvas, 0, 0);
-      await seek(v, s.offset + t - s.start);
+      await seek(v, s.offset + t - s.start, signal);
+      signal.throwIfAborted();
       paint(canvas, p, v, t, s, false, "", prior);
       await pictures.add(t, Math.min(p.duration - t, 1 / fps), {
         keyFrame: last !== s,

@@ -1,3 +1,5 @@
+import { TimingPanel } from "./TimingPanel";
+import { retime } from "./timing";
 import { rangeLabel } from "./direction";
 import { GradePanel } from "./GradePanel";
 import { MaskPanel } from "./MaskPanel";
@@ -1878,6 +1880,28 @@ function App() {
                         )
                       }
                       key={s.id}
+                      timingPanel={
+                        <TimingPanel
+                          p={p}
+                          index={index}
+                          apply={(tool, delta) =>
+                            safe(() => {
+                              const next = retime(p, index, tool, delta);
+                              commit(next, tool + " · shot " + pad(index + 1));
+                              if (tool === "Slide")
+                                tick(
+                                  Math.min(
+                                    next.shots[index].end - 0.000001,
+                                    Math.max(
+                                      next.shots[index].start,
+                                      t + delta,
+                                    ),
+                                  ),
+                                );
+                            })
+                          }
+                        />
+                      }
                       maskPanel={
                         <MaskPanel
                           p={p}

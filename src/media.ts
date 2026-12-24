@@ -75,8 +75,14 @@ export async function seek(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const pos = Math.max(0, Math.min(v.duration - 0.045, t));
-  if (Math.abs(v.currentTime - pos) < 0.008 && !v.seeking) return;
+  // Keep the final decoded frame reachable, including 25–60 fps footage.
+  const pos = Math.max(0, Math.min(v.duration - 0.0001, t));
+  if (
+    Math.abs(v.currentTime - pos) < 0.000001 &&
+    !v.seeking &&
+    v.readyState >= 2
+  )
+    return;
   const ready = event(v, "seeked", 14000, signal);
   v.currentTime = pos;
   await ready;

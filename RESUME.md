@@ -2,6 +2,12 @@
 
 David Catrina, solo, Open Innovation, ForgeHacks December 2026. Target ready 27 Dec 15:00 Europe/Rome; deadline 18:00 in the brief. Communicate in Romanian. Product and submission are English. Dark minimalist UI, Space Grotesk, Inter, Radix Sand and warm mustard. Client-only architecture, no user media uploads or paid inference keys.
 
+## Precision timing checkpoint (24 December)
+
+Check main, open PRs, Actions and the production SHA first. The starting release was aa457299365f45b3164364d7e3fca75a6192b0f8 from PR #5. Work on feat/precision-timing-dec24 adds Slip and Slide, restores access to the last video frame and interrupts pending export seeks. Check for src/timing.ts and tests/timing.spec.ts before using any backup. Read PROGRESS, README, TESTS and RELEASE. Keep the 27 December feature freeze and 15:00 Europe/Rome launch check. Do not publish video or submit without explicit owner approval.
+
+Next media checks should cover variable frame rates and phone rotation metadata. The new timing controls use seconds on a 24 fps output clock. No native desktop editor or optional transcription certification.
+
 ## Shot direction checkpoint (24 December)
 
 Start with public main and open PRs. The verified baseline for this pass was c2552dd, PR #4, [successful Actions run](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51572086983), Vercel READY. This pass is on feat/shot-direction-dec24. Check its merge and deployment status before using any archive. Preserve newer work.

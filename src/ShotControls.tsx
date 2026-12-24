@@ -58,6 +58,7 @@ export function Slider({
   );
 }
 export function ShotControls({
+  timingPanel,
   maskPanel,
   t,
   batch,
@@ -73,6 +74,7 @@ export function ShotControls({
   copy,
   paste,
 }: {
+  timingPanel: React.ReactNode;
   maskPanel: React.ReactNode;
   t: number;
   batch: React.ReactNode;
@@ -179,6 +181,7 @@ export function ShotControls({
           film end; music and words stay on their original clock.
         </small>
       </div>
+      {timingPanel}
       <fieldset className="shotSection shotField" disabled={shot.locked}>
         <legend>Framing</legend>
         <div className="row">

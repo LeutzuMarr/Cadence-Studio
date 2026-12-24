@@ -2143,3 +2143,11 @@ nav button:hover,
     display: none;
   }
 }
+
+.timingReadout {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--sand-3);
+  padding: 8px;
+  border-radius: 5px;
+}
