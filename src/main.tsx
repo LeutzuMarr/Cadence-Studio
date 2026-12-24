@@ -1,3 +1,4 @@
+import { rangeLabel } from "./direction";
 import { GradePanel } from "./GradePanel";
 import { MaskPanel } from "./MaskPanel";
 import { detector } from "./detect";
@@ -242,7 +243,11 @@ function Timeline({
   go,
   move,
   editable,
+  range,
+  pick,
 }: {
+  range: number[];
+  pick: (i?: number, extend?: boolean) => void;
   p: Plan;
   t: number;
   assets: Assets;
@@ -263,6 +268,7 @@ function Timeline({
   }, [zoom, t, p.duration]);
   const pos = (n: number) => (n / p.duration) * 100 + "%";
   const selected = current(p, t);
+  const marked = useMemo(() => new Set(range), [range]);
   const waveform = useMemo(
     () =>
       Array.from({ length: 360 }, (_, i) => {
@@ -285,7 +291,26 @@ function Timeline({
           <PanelTop />
           Timeline
         </h2>
-        <small>{p.shots.length} shots</small>
+        <small className="shotTotal">{p.shots.length} shots</small>
+        <button
+          className="tiny rangePick"
+          disabled={!editable}
+          title={
+            range.length
+              ? "Clear selection (Esc)"
+              : "Select a range from the current shot, or Shift-click another shot"
+          }
+          aria-pressed={!!range.length}
+          onClick={() => pick()}
+        >
+          {range.length ? (
+            <>
+              {range.length === 1 ? "Pick end" : rangeLabel(range)} <X />
+            </>
+          ) : (
+            <>Select range</>
+          )}
+        </button>
         <span className="spacer" />
         <select
           className="timelineZoom"
@@ -338,9 +363,24 @@ function Timeline({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (editable) pick(i, e.shiftKey);
                     go(s.start + 0.001);
                   }}
                   aria-label={"Shot " + pad(i + 1)}
+                  aria-pressed={marked.has(i)}
+                  aria-current={selected === s ? "true" : undefined}
+                  onKeyDown={(e) => {
+                    if (
+                      editable &&
+                      e.shiftKey &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      pick(i, true);
+                      go(s.start + 0.001);
+                    }
+                  }}
                   title={s.role + " · " + s.reason}
                   key={s.id}
                   draggable={editable && !s.locked}
@@ -389,6 +429,13 @@ function Timeline({
                   }
                 >
                   <b>{s.locked ? <LockKeyhole /> : pad(i + 1)}</b>
+                  {s.framing?.end && (
+                    <span
+                      className="motionTag"
+                      title="Camera motion"
+                      aria-hidden="true"
+                    />
+                  )}
                   {s.mask?.enabled && (
                     <span
                       className="maskTag"
@@ -486,6 +533,17 @@ function App() {
   const [compare, setCompare] = useState(0);
   const [gradeMode, grading] = useState(false);
   const [copied, setCopied] = useState<ShotAttributes>();
+  const [bounds, mark] = useState<[number, number]>();
+  const range = useMemo(
+    () =>
+      bounds
+        ? Array.from(
+            { length: Math.abs(bounds[1] - bounds[0]) + 1 },
+            (_, i) => Math.min(...bounds) + i,
+          )
+        : [],
+    [bounds],
+  );
   const [loopShot, setLoopShot] = useState(false);
   const playGate = useRef<Promise<void> | undefined>(undefined);
   const editGroup = useRef<{ key: string; at: number } | undefined>(undefined);
@@ -524,6 +582,35 @@ function App() {
     clip = p?.clips.find((c) => c.id === s?.clipId),
     index = p && s ? p.shots.indexOf(s) : 0;
   const split = p && s ? splitPoint(p, s, t, snap) : undefined;
+  function pick(i?: number, extend = false) {
+    if (i === undefined) mark(bounds ? undefined : [index, index]);
+    else if (extend || range.length === 1) mark([bounds?.[0] ?? index, i]);
+    else mark(undefined);
+  }
+  function applyRange(field: "tone" | "framing" | "locked") {
+    if (!p || range.length < 2) return;
+    const locked = range.some((i) => p.shots[i].locked);
+    if (field !== "locked" && (locked || !copied)) return;
+    const patch =
+      field === "locked"
+        ? { locked: !range.every((i) => p.shots[i].locked) }
+        : { [field]: copied?.[field] };
+    commit(
+      {
+        ...p,
+        shots: p.shots.map((q, i) =>
+          range.includes(i) ? { ...q, ...patch } : q,
+        ),
+      },
+      rangeLabel(range) +
+        " · " +
+        (field === "locked"
+          ? "Updated locks"
+          : field === "tone"
+            ? "Pasted color"
+            : "Pasted framing"),
+    );
+  }
   function divide() {
     if (!p || !s || split === undefined) return;
     safe(() => {
@@ -579,6 +666,7 @@ function App() {
       redo([]);
     }
     stop();
+    mark(undefined);
     set(next);
     tick((old) => Math.min(old, next.duration - 0.001));
     if (info) notify(info);
@@ -641,6 +729,7 @@ function App() {
       redo(future.slice(0, -1));
     }
     ready(undefined);
+    mark(undefined);
     set(n);
     tick(Math.min(t, n.duration - 0.001));
     answer("");
@@ -820,6 +909,7 @@ function App() {
         dismiss(false);
         search("");
         sort(false);
+        mark(undefined);
         set(plan);
         history([]);
         editGroup.current = undefined;
@@ -1034,6 +1124,10 @@ function App() {
         /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)
       )
         return;
+      if (e.key === "Escape" && bounds) {
+        mark(undefined);
+        return;
+      }
       if (e.target instanceof HTMLButtonElement && e.code === "Space") return;
       if (
         e.code === "KeyS" &&
@@ -1718,6 +1812,71 @@ function App() {
                   )}
                   {panel === "Shot" && (
                     <ShotControls
+                      t={t}
+                      batch={
+                        range.length > 1 && (
+                          <div className="shotSection rangeBox">
+                            <div className="row">
+                              <strong>{rangeLabel(range)}</strong>
+                              <span className="spacer" />
+                              <button
+                                className="tiny"
+                                onClick={() => mark(undefined)}
+                              >
+                                Clear range
+                              </button>
+                            </div>
+                            <div className="shotButtons">
+                              <button
+                                className="btn"
+                                onClick={() => applyRange("locked")}
+                              >
+                                {range.every((i) => p.shots[i].locked)
+                                  ? "Unlock"
+                                  : "Lock"}{" "}
+                                range
+                              </button>
+                              <button
+                                className="btn"
+                                onClick={() => {
+                                  tab("Copilot");
+                                  before(false);
+                                }}
+                              >
+                                Direct range
+                              </button>
+                              <button
+                                className="btn"
+                                disabled={
+                                  !copied ||
+                                  range.some((i) => p.shots[i].locked)
+                                }
+                                onClick={() => applyRange("tone")}
+                              >
+                                Paste color
+                              </button>
+                              <button
+                                className="btn"
+                                disabled={
+                                  !copied ||
+                                  range.some((i) => p.shots[i].locked)
+                                }
+                                onClick={() => applyRange("framing")}
+                              >
+                                Paste framing
+                              </button>
+                            </div>
+                            <small>
+                              {range.some((i) => p.shots[i].locked)
+                                ? "Unlock the range to paste."
+                                : copied
+                                  ? "Paste replaces only the selected attributes."
+                                  : "Copy shot attributes to enable selective paste."}{" "}
+                              Controls below edit shot {pad(index + 1)} only.
+                            </small>
+                          </div>
+                        )
+                      }
                       key={s.id}
                       maskPanel={
                         <MaskPanel
@@ -2160,15 +2319,15 @@ function App() {
                     <>
                       <h2>Copilot</h2>
                       <p>
-                        Describe a change in English, or use explicit commands
-                        in Romanian or Italian. Combine up to four edits with
-                        “;”.
+                        Name your shots or Shift-click a range. Combine up to
+                        four changes in English, Romanian or Italian.
                       </p>
                       <Proposal
+                        assets={assets.current}
+                        selection={range.length > 1 ? range : []}
                         p={p}
                         t={t}
                         detect={detect}
-                        quick={send}
                         apply={(n, info, focus) => {
                           commit(n);
                           if (focus !== undefined) tick(focus + 0.001);
@@ -2181,7 +2340,11 @@ function App() {
                       </small>
                       <details className="trim">
                         <summary>Command examples</summary>
-                        <p>Mask the subject on shot 2; Slow zoom in shot 2</p>
+                        <p>Pan left on shots 2–4 and set saturation to 115%</p>
+                        <p>Mask the subject on shot 2; Slow zoom in</p>
+                        <p>Expunere +0,3 pe cadrele 1 și 3; Zoom in lent</p>
+                        <p>Panoramica a sinistra sulle inquadrature 2 e 5</p>
+                        <p>Title: “Night and day”; Tilt up at 6s</p>
                         <p>Match exposure; Warm grade; Highlights -15</p>
                         <p>Maschează subiectul; Zoom in lent</p>
                         <p>Italiano · Sfoca lo sfondo</p>
@@ -2224,6 +2387,8 @@ function App() {
               </section>
             </main>
             <Timeline
+              range={range}
+              pick={pick}
               p={p}
               assets={assets.current}
               t={t}
@@ -2468,6 +2633,10 @@ function App() {
                         <dd>Seek 0.25 s</dd>
                         <dt>Home / End</dt>
                         <dd>Film start / end</dd>
+                        <dt>Shift + click</dt>
+                        <dd>Select a range from the active shot</dd>
+                        <dt>Esc</dt>
+                        <dd>Clear shot range</dd>
                         <dt>S</dt>
                         <dd>Split at playhead</dd>
                         <dt>[ / ]</dt>

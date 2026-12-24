@@ -24,3 +24,9 @@ Dec 22 • Verified event, requirements and recording primitives. Selected clien
 
 24 December • Creative editing builds on the verified import recovery checkpoint. Added local U²-NetP segmentation, mask tools, film grading, scopes, reference still and before/after comparison. Expanded MiniLM suggestions and explicit commands for finishing, exposure, movement and foreground effects. A reviewed compound edit has one undo step. Includes sampled mask data and grade in recovery and Link JSON. Browser effects still need manual recreation in desktop hosts.
 The complete local production regression passed (15 Chromium tests). The full browser case verified a masked export, saved plan and local MiniLM. An initial style consistency issue was fixed in the Link validator, then checked against both downloaded packages. The first remote source commit 9bdb428 matched the local src directory. Publication gates require checking the final PR and deployment.
+
+24 December • Verified the previous creative editing checkpoint on main c2552dd, PR #4, Actions 51572086983 and the matching READY production deployment. No open PRs at the start of this batch.
+
+24 December • Added shot range selection, selective paste and batch locks. Six editable camera moves use a scrub graph and four interpolation presets. Split preserves each segment of a move. Shot white balance offsets use the same lookup pass as film grading. Extended local Copilot with explicit numbered lists, ranges, same-source and time targets, English semantic examples, Romanian and Italian phrases, targeted captions and reversible frame comparisons. See TESTS.md for real-media decoding and host validation boundaries. The verified source and public promotion still require the release checks in RELEASE.md.
+
+Local Node 24 checks, production build and all 16 Chromium tests passed. The two-shot mask import and FFmpeg frame comparisons are recorded in TESTS.md.

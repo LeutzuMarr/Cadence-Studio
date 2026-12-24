@@ -371,3 +371,193 @@ console.log(
     "PASS • creative tools, exposure lock, LUT identity, mask interpolation, split and recovery",
   );
 }
+
+{
+  const { planEdits } = await import("../src/copilot.ts");
+  const { camera, reverseMotion } = await import("../src/motion.ts");
+  const { curves, progressAt, defaultFraming } = await import("../src/shot.ts");
+  const { shotGrade, looks, balance } = await import("../src/grade.ts");
+  const { instructions, scope } = await import("../src/direction.ts");
+  const fixture = {
+    ...p,
+    duration: 12,
+    shots: Array.from({ length: 6 }, (_, i) => ({
+      ...p.shots[i % 2],
+      id: "s" + i,
+      start: i * 2,
+      end: i * 2 + 2,
+    })),
+  };
+  const parse = (q, base = fixture, selection = []) =>
+    planEdits(
+      base,
+      0,
+      q,
+      new AbortController().signal,
+      async () => {
+        throw Error("unexpected inference");
+      },
+      () => {},
+      selection,
+    );
+  for (const [name, curve] of Object.entries(curves)) {
+    const motion = { ...camera(defaultFraming, "panRight"), curve };
+    const film = editShot(p, 0, { framing: motion });
+    const s = film.shots[0],
+      backwards = { ...s, framing: reverseMotion(motion) };
+    assert.equal(progressAt(curve, 0), 0);
+    assert.equal(progressAt(curve, 1), 1);
+    for (const cutAt of [0.36, 0.81, 1, 1.63]) {
+      const cut = splitShot(film, s, cutAt, false);
+      const restored = await restore(file(cut), p);
+      for (let j = 0; j <= 100; j++) {
+        const t = j / 50,
+          part = restored.shots[t < cutAt ? 0 : 1];
+        const expected = poseAt(s, t).x;
+        assert.ok(Math.abs(expected - poseAt(part, t).x) < 1e-10, name);
+        assert.ok(
+          Math.abs(expected - poseAt(backwards, 2 - t).x) < 1e-10,
+          name,
+        );
+      }
+    }
+  }
+  const mirrored = camera({ ...defaultFraming, flip: true }, "panRight");
+  assert.ok(mirrored.start.x > mirrored.end.x);
+  for (const curve of [[1, 0], [-1, 0.5], [1, 1.1], [0]])
+    await invalid(
+      (x) =>
+        (x.shots[0].framing = { ...camera(defaultFraming, "push"), curve }),
+      /edit plan/,
+    );
+  await invalid((x) => (x.shots[0].tone = { ...tone, tint: 101 }), /edit plan/);
+  assert.deepEqual(
+    (await parse("Pan to the right on the third shot")).preview,
+    [2],
+  );
+  assert.deepEqual((await parse("Luminează al doilea cadru")).preview, [1]);
+  assert.deepEqual(
+    (await parse("Saturation 135% on shots 1, 3, and 5")).preview,
+    [0, 2, 4],
+  );
+  for (const q of [
+    'Caption on shot 3: "Three, two and one"',
+    "Adaugă subtitrare pe cadrul 3: Three, two and one",
+    "Sottotitolo sulla terza inquadratura: Three, two and one",
+  ]) {
+    const cap = (await parse(q)).next.words.filter((w) => w.start >= 4);
+    assert.deepEqual(
+      cap.map((w) => w.text),
+      ["Three,", "two", "and", "one"],
+    );
+    assert.equal(cap[0].start, 4);
+    assert.equal(cap.at(-1).end, 6);
+  }
+  await assert.rejects(parse("Caption on shot 5 hello"), /colon/);
+  const detected = [];
+  const mono = await planEdits(
+    fixture,
+    0,
+    "Black and white background on shots 2 and 4",
+    new AbortController().signal,
+    async (s) => {
+      detected.push(s.id);
+      return [{ at: s.offset, alpha: "A".repeat(6144) }];
+    },
+    () => {},
+  );
+  assert.deepEqual(detected, ["s1", "s3"]);
+  assert.equal(mono.next.shots[1].mask.effect, "mono");
+  assert.equal(mono.next.shots[3].mask.subject, false);
+  assert.equal(fixture.shots[1].mask, undefined);
+  const multi = await parse(
+    "Luminează cadrele 2 și 4 și panoramează spre dreapta; Saturație 125%; Temperatură -35",
+  );
+  assert.deepEqual(multi.preview, [1, 3]);
+  assert.equal(multi.focus, 2);
+  assert.deepEqual(multi.next.shots[1].tone, {
+    exposure: 0.25,
+    saturation: 125,
+    temperature: -35,
+  });
+  assert.equal(multi.next.shots[1].framing.end.x, 0.82);
+  assert.equal(multi.next.shots[2], fixture.shots[2]);
+  assert.equal(multi.next.grade, undefined);
+  assert.equal(balance(multi.next).shots[1].tone.temperature, -35);
+  assert.equal(
+    shotGrade(multi.next.shots[1].tone, looks.Amber).temperature,
+    -5,
+  );
+  assert.deepEqual(
+    (await restore(file(multi.next), fixture)).shots,
+    multi.next.shots,
+  );
+  for (const [query, ids] of [
+    ["On shots 2 to 4, pan right", [1, 2, 3]],
+    ["Apropie lent pe cadrele 1, 3 și 5", [0, 2, 4]],
+    ["Panoramica a sinistra sulle inquadrature 2 e 5", [1, 4]],
+    ["Make the first shot darker", [0]],
+    ["Mirror the last clip", [5]],
+    ["Exposure -0.5 EV at 4s", [2]],
+    ["Zoom 135% on the same source", [0, 2, 4]],
+    ["Pan left on shots 2–5 and tilt up on shot 6", [1, 2, 3, 4, 5]],
+    ["Please make shot 2 warmer", [1]],
+    ["Blochează cadrele 2-4", [1, 2, 3]],
+    ["Zoom in lent pe cadrul 2; Ease out", [1]],
+    ["Set temperature to -20 on shot 2 and tint +8", [1]],
+  ])
+    assert.deepEqual((await parse(query)).preview, ids, query);
+  assert.deepEqual((await parse("Tilt up", fixture, [1, 3])).preview, [1, 3]);
+  const locked = (await parse("Lock shot 2")).next;
+  await assert.rejects(
+    parse("pan right on shots 1 to 3", locked),
+    /Unlock Shot 2/,
+  );
+  assert.deepEqual(
+    (await parse("Mirror all unlocked shots", locked)).preview,
+    [0, 2, 3, 4, 5],
+  );
+  assert.equal(
+    (await parse('Title: "Bună și bine; And 2"; Pan right on shot 3')).next
+      .title,
+    "Bună și bine; And 2",
+  );
+  assert.equal(
+    (await parse('Caption: "shot 2 and shot 4"')).next.words[0].start,
+    0,
+  );
+  for (const query of [
+    "Mirror shot 0",
+    "Mirror shots 4–2",
+    "Mirror shots 2, 4 and 20",
+    "Tilt up on shot 2 on shot 4",
+    "Saturation 201%",
+    "Zoom 0%",
+    "Temperature +112 on shot 3",
+    "Format 9:16 on shot 2",
+    "Pan left at 12s",
+    "Lock shots 1-20000000",
+    "nu oglindi cadrul 2",
+    "mirror the selection",
+    "Reverse motion",
+    "Mirror shot 2; exposure +1.5 EV",
+    "Blur background on shots 1–5",
+    "Pan left; Pan right; Tilt up; Tilt down; Mirror",
+  ])
+    await assert.rejects(parse(query), undefined, query);
+  assert.equal(
+    fixture.shots.every((x) => !x.framing && !x.tone && !x.locked),
+    true,
+  );
+  assert.equal(
+    instructions("Black and white on shot 2 and ease in and out").length,
+    2,
+  );
+  assert.deepEqual(
+    scope(fixture, 1, [], "pan left on the same source").targets,
+    [1, 3, 5],
+  );
+  console.log(
+    "PASS • motion continuity, reverse, shot white balance, multi-shot direction, locks, quoted labels and atomic failures",
+  );
+}

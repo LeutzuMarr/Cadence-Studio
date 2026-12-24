@@ -487,7 +487,7 @@ export function report(p: Plan) {
           : []),
         ...(s.framing || s.tone
           ? [
-              `Shot attributes: ${s.framing?.mode ?? "auto"}, zoom ${s.framing?.start.zoom ?? 1}×${s.framing?.end ? " → " + s.framing.end.zoom + "×" : ""}, ${s.framing?.flip ? "mirrored, " : ""}exposure ${s.tone?.exposure ?? 0} EV, saturation ${s.tone?.saturation ?? 100}%`,
+              `Shot attributes: ${s.framing?.mode ?? "auto"}, zoom ${s.framing?.start.zoom ?? 1}×${s.framing?.end ? " → " + s.framing.end.zoom + "×" : ""}, ${s.framing?.flip ? "mirrored, " : ""}exposure ${s.tone?.exposure ?? 0} EV, saturation ${s.tone?.saturation ?? 100}%, temperature ${s.tone?.temperature ?? 0}, tint ${s.tone?.tint ?? 0}`,
             ]
           : []),
       ].join(" • "),
@@ -508,7 +508,7 @@ export async function editorPackage(
     "style.json": json({ ...p.style, grade: p.grade }),
     "shot-attributes.json": json({
       version: 1,
-      note: "Browser crop, pose animation and color recipe. Apply manually in native editors; XML/EDL contain cuts only.",
+      note: "Browser crop, motion and color recipe. Framing curve [a, b] maps normalized shot time t to cubic progress with ordinates [0, a, b, 1]. Omitted means linear. Shot temperature and tint offset the film grade. Recreate manually in native editors. XML/EDL contain cuts only.",
       shots: p.shots.map((s) => ({
         id: s.id,
         clipId: s.clipId,
