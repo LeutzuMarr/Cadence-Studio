@@ -30,6 +30,14 @@ def check(archive):
         def table(name):
             return list(csv.reader(io.StringIO(read(name))))[1:]
         require(json.loads(read("style.json")) == json.loads(read("plan.json"))["style"], "Style differs")
+        if "shot-attributes.json" in names:
+            attributes = json.loads(read("shot-attributes.json"))
+            shots = json.loads(read("plan.json"))["shots"]
+            require(attributes["version"] == 1 and len(attributes["shots"]) == len(shots), "Shot attributes count")
+            for a, shot in zip(attributes["shots"], shots):
+                require(all(a[k] == shot[k] for k in ("id", "clipId", "start", "end")), "Shot attribute identity")
+                if "framing" in shot: require(a["framing"] == shot["framing"], "Framing differs")
+                if "tone" in shot: require(a["tone"] == shot["tone"], "Shot tone differs")
         xml = ET.fromstring(read("timeline.xml"))
         clips = xml.findall(".//clipitem")
         edl = [line for line in read("timeline.edl").splitlines() if re.match(r"^\d+\s", line)]
