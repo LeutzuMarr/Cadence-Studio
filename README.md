@@ -10,6 +10,16 @@ A student covering a school trip can find the best two seconds in a take, see ho
 
 [Copilot screenshot](docs/copilot.jpg) · [Portrait screenshot](docs/portrait.jpg) · [Shot tools screenshot](docs/shot-tools.png) · [Architecture diagram](docs/architecture.png)
 
+## Bring your own subtitles
+
+Open **Captions → Import SRT or VTT** with a film on the timeline. Choose a UTF-8 file with one non-overlapping track. The playhead moves to the first cue. Import replaces captions only. Use **Undo** to get the previous words back. Your narration script, music and cuts stay in place.
+
+If the text trails the voice, select **Shift all captions → 0.1 seconds** and press **Earlier**. Use **Later** if it leads the voice. Choose one frame at 24 fps for fine adjustments or half a second for larger offsets. A disabled direction would move text outside the film. **Edit words** puts keyboard focus in the word field for individual corrections.
+
+Cadence divides each cue evenly among its words. These are estimated highlights. The preview and video show up to four words together and start a fresh group on imported cue boundaries, sentence endings or pauses over half a second. Cadence Link includes phrase subtitles and separate word timing files. Choose captions-readable.srt or captions.vtt for phrases.
+
+Use plain subtitle blocks separated by blank lines, up to 500 KB and 4,000 words. Each word needs at least 42 ms on average within its cue and at most 80 UTF-16 code units. Trim cues to the film before importing. Formatting, positioning, overlapping speakers and embedded karaoke timestamps are outside this importer. Keep the original file for those details.
+
 ## Start here
 
 Use current desktop Chrome or Edge. Click **Try the demo** for six original WebM takes and a 24-second score. Let analysis finish, press Play and select the climax at 00:16. Click **Lock**, then **Energetic**. Undo and unlock. Open **Cut timing** to move an adjacent boundary by a beat or 0.1 seconds without changing film length; use the timeline zoom for precision. Open **Edit review** for measured cut alignment, source coverage and clickable cautions. Try **Copilot → Volumul muzicii 40%; Formato 9:16** to preview a combined edit, then undo. Open **Shot** to drag a clip on the timeline or use Earlier/Later, ripple delete, duplicate when the song has room, animate a manual crop between start and end poses, set individual exposure and saturation, and copy shot attributes. The loop button repeats the selected shot for preview; project settings list the keyboard shortcuts. Use **Export → Render video** or **Cadence Link** to take the cut with you.

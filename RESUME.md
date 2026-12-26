@@ -2,6 +2,12 @@
 
 David Catrina, solo, Open Innovation, ForgeHacks December 2026. Target ready 27 Dec 15:00 Europe/Rome; deadline 18:00 in the brief. Communicate in Romanian. Product and submission are English. Dark minimalist UI, Space Grotesk, Inter, Radix Sand and warm mustard. Client-only architecture, no user media uploads or paid inference keys.
 
+## Subtitle track checkpoint · 26 December
+
+Start by checking public main, all open PRs and production. This local branch starts at PR #8 (533fd336551b3b8447e465c3f3593e86a3b96d66), based on main df3ad4a94fe260b0410991808c32627535b7c549. GitHub denied both merge and branch creation. If src/subtitles.ts and tests/subtitles.spec.ts are missing, use Cadence-Studio-Subtitle-Sync-20261226.zip. The source folder contains photo color and subtitles. The companion Git bundle contains only the local changes and requires the exact PR #8 commit. Fetch PR #8 first, inspect the diff and integrate just the missing commits on a fresh branch. Never copy a checkpoint over newer work.
+
+Run the suite again on the resulting tree. Follow RELEASE.md for the 27 December freeze, public verification by 15:00 Italy time and separate owner submission steps.
+
 ## Photo color checkpoint (26 December)
 
 Built on verified df3ad4a (PR #7). Check the remote main commit, open PRs and deployment SHA before continuing. The latest local change lets one pasted, dropped or selected raster photo grade an existing film. Use Style → Photo color, compare at mix zero and undo. See TESTS.md for coverage. Keep the 27 December release freeze and manual submission gates in RELEASE.md.
