@@ -689,3 +689,29 @@ for (const invalid of [
 console.log(
   "PASS • photo palette interpolation, cache, save and invalid inputs",
 );
+
+import { readSubtitles, shiftTrack, wordAt, captionLine } from "../src/subtitles.ts";
+{
+  const first="00:00:00,100 --> 00:00:01,000\r\n<i>Începe</i>\r\naici";
+  const words=readSubtitles("\ufeff1\r\n"+first+"\r\n\r\n2\r\n00:00:01,000 --> 00:00:02,000\r\nAcum",2);
+  assert.deepEqual(words.map(w=>w.start),[0.1,0.55,1]);
+  assert.deepEqual((await restore(file({...p,words}),p)).words,words);
+  assert.deepEqual(captionLine(words,1).map(w=>w.text),["Începe","aici"]);
+  assert.deepEqual(captionLine(words,2),[words[2]]);
+  const gap=[{start:0,end:0.4,text:"First"},{start:1,end:2,text:"Second"}];
+  assert.deepEqual(captionLine(gap,0),[gap[0]]);
+  assert.equal(shiftTrack(words,2,1/24),undefined);
+  assert.equal(shiftTrack(words,3,-0.11),undefined);
+  assert.equal(shiftTrack(words,3,NaN),undefined);
+  assert.equal(shiftTrack(words,2,-0.1)[0].start,0);
+  assert.equal(shiftTrack(words,3,1/24)[2].start,1+1/24);
+  assert.equal(words[0].start,0.1);
+  const vtt=readSubtitles("WEBVTT\n\nNOTE test\n\nid\n00:00.010 --> 00:00.950 align:start\nA &amp; B",1);
+  assert.equal(vtt.map(w=>w.text).join(" "),"A & B");
+  for (const bad of ["","WEBVTT","00:00.000 --> 00:00.001\nx",first+"\n\n00:00.900 --> 00:02.000\nx",first+"\n00:01.100 --> 00:02.000\nx","00:00.000 --> 00:03.000\nx","00:00.000 --> 00:01.000\n"+"x".repeat(81),"00:01.000 --> 00:00.000\nx","00:60.000 --> 00:61.000\nx"]) assert.throws(()=>readSubtitles(bad,2));
+  const many=readSubtitles("00:00.000 --> 03:00.000\n"+"x ".repeat(4000),180);
+  assert.throws(()=>readSubtitles("00:00.000 --> 03:00.000\n"+"x ".repeat(4001),180));
+  assert.equal(wordAt(many,-1),-1);
+  many.forEach((w,i)=>assert.equal(wordAt(many,w.start),i));
+  console.log("PASS • subtitle parsing, grouping, recovery, bounded track shift and 4,000 word boundaries");
+}
