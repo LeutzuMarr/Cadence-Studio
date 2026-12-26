@@ -7,7 +7,15 @@ import {
   canEncodeVideo,
   canEncodeAudio,
 } from "mediabunny";
-import { current, seek, size, paint, type Assets } from "./media";
+import { outputFps as fps, needsHold } from "./transition";
+import {
+  current,
+  seek,
+  size,
+  paint,
+  transitionFrame,
+  type Assets,
+} from "./media";
 import type { Plan, Shot } from "./types";
 export async function encode(
   screen: HTMLCanvasElement,
@@ -17,12 +25,9 @@ export async function encode(
   signal: AbortSignal,
   tick: (t: number) => void,
 ) {
-  const canvas = document.createElement("canvas"),
-    prior = document.createElement("canvas");
+  const canvas = document.createElement("canvas");
   size(canvas, p);
-  size(prior, p);
   size(screen, p);
-  const fps = 24;
   if (
     !(await canEncodeVideo("vp8", {
       width: canvas.width,
@@ -61,7 +66,9 @@ export async function encode(
       const t = i / fps,
         s = current(p, t),
         v = assets[s.clipId].video;
-      if (s !== last && last) prior.getContext("2d")!.drawImage(canvas, 0, 0);
+      const prior = needsHold(p, s, t)
+        ? await transitionFrame(p, assets, s, t, signal)
+        : undefined;
       await seek(v, s.offset + t - s.start, signal);
       signal.throwIfAborted();
       paint(canvas, p, v, t, s, false, "", prior);

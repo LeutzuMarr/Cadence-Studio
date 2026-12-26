@@ -1,4 +1,5 @@
 import { TimingPanel } from "./TimingPanel";
+import { cutWindow, shotEntry } from "./transition";
 import { retime } from "./timing";
 import { rangeLabel } from "./direction";
 import { GradePanel } from "./GradePanel";
@@ -79,6 +80,7 @@ import {
 } from "./engine";
 import {
   audio,
+  transitionFrame,
   play,
   video,
   seek,
@@ -366,7 +368,7 @@ function Timeline({
                   onClick={(e) => {
                     e.stopPropagation();
                     if (editable) pick(i, e.shiftKey);
-                    go(s.start + 0.001);
+                    go(shotEntry(p, s));
                   }}
                   aria-label={"Shot " + pad(i + 1)}
                   aria-pressed={marked.has(i)}
@@ -380,7 +382,7 @@ function Timeline({
                       e.preventDefault();
                       e.stopPropagation();
                       pick(i, true);
-                      go(s.start + 0.001);
+                      go(shotEntry(p, s));
                     }
                   }}
                   title={s.role + " · " + s.reason}
@@ -546,6 +548,7 @@ function App() {
         : [],
     [bounds],
   );
+  const [review, setReview] = useState<{ index: number; returnTo: number }>();
   const [loopShot, setLoopShot] = useState(false);
   const playGate = useRef<Promise<void> | undefined>(undefined);
   const editGroup = useRef<{ key: string; at: number } | undefined>(undefined);
@@ -635,6 +638,7 @@ function App() {
   }
   function stop() {
     controller.current?.abort();
+    setReview(undefined);
     mode.current = false;
     run(false);
   }
@@ -973,13 +977,16 @@ function App() {
     const c = canvas.current,
       v = assets.current[s.clipId].video;
     Promise.resolve(playGate.current)
-      .then(() => {
-        if (valid && !mode.current)
-          return seek(v, s.offset + t - s.start, scrub.signal);
-      })
-      .then(() => {
+      .then(async () => {
         if (!valid || mode.current) return;
         const comparing = !raw && panel === "Style" && gradeMode && compare;
+        const prior =
+          raw || comparing
+            ? undefined
+            : await transitionFrame(p, assets.current, s, t, scrub.signal);
+        if (!valid || mode.current) return;
+        await seek(v, s.offset + t - s.start, scrub.signal);
+        if (!valid || mode.current) return;
         paint(
           c,
           comparing ? { ...p, words: [], showTitle: false } : p,
@@ -987,6 +994,8 @@ function App() {
           t,
           s,
           raw,
+          "",
+          prior,
         );
         if (comparing) {
           const original = document.createElement("canvas");
@@ -1008,12 +1017,14 @@ function App() {
       scrub.abort();
     };
   }, [p, t, running, rendering, raw, s, compare, gradeMode, panel]);
-  async function perform(recordFilm = false, all = false) {
+  async function perform(recordFilm = false, all = false, cut?: number) {
     if (!p || !canvas.current || !music.current) return;
     if (mode.current) {
       stop();
       return;
     }
+    const span = cut === undefined ? undefined : cutWindow(p, cut);
+    if (span) setReview({ index, returnTo: t });
     audio();
     before(false);
     const previous = playGate.current;
@@ -1039,6 +1050,21 @@ function App() {
       const sound = await mix(p, music.current, recording);
       if (ctl.signal.aborted) return;
       wait("");
+      if (span) {
+        await play(
+          canvas.current!,
+          p,
+          assets.current,
+          sound.mix,
+          span.start,
+          false,
+          ctl.signal,
+          tick,
+          span.end,
+        );
+        if (!ctl.signal.aborted) tick(t);
+        return;
+      }
       if (!recordFilm && loopShot && s) {
         while (!ctl.signal.aborted) {
           await play(
@@ -1111,6 +1137,7 @@ function App() {
       if (playGate.current === gate) playGate.current = undefined;
       if (controller.current !== ctl) return;
       mode.current = false;
+      setReview(undefined);
       run(false);
       render(false);
       wait("");
@@ -1126,6 +1153,10 @@ function App() {
         /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)
       )
         return;
+      if (e.key === "Escape" && review) {
+        jump(review.returnTo);
+        return;
+      }
       if (e.key === "Escape" && bounds) {
         mark(undefined);
         return;
@@ -1786,7 +1817,14 @@ function App() {
                       </details>
                       <CutTiming
                         p={p}
-                        index={index}
+                        index={review?.index ?? index}
+                        running={running}
+                        reviewing={!!review}
+                        preview={(i) =>
+                          review
+                            ? jump(review.returnTo)
+                            : void perform(false, false, i)
+                        }
                         snap={snap}
                         apply={(next, at) => {
                           commit(next, "Cut moved to " + stamp(at));

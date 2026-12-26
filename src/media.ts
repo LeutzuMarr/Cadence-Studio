@@ -1,3 +1,4 @@
+import { needsHold, outgoingTime, dissolveDuration } from "./transition";
 import { paintGrade, shotGrade } from "./grade";
 import { paintMask } from "./maskPaint";
 import type { Plan, Shot } from "./types";
@@ -172,6 +173,34 @@ function tint(
   g.fillStyle = tone(colors[n - 1], colors[Math.ceil((2 * (n - 1)) / 3)], 238);
   g.fillRect(0, 0, g.canvas.width, g.canvas.height);
 }
+// Keep only the most recent outgoing picture per source library, across undo history.
+// Resolve this *before* seeking the incoming shot. Both can use one decoder.
+const holds = new WeakMap<
+  Assets,
+  { plan: Plan; shot: Shot; image: HTMLCanvasElement }
+>();
+export async function transitionFrame(
+  p: Plan,
+  assets: Assets,
+  incoming: Shot,
+  t: number,
+  signal: AbortSignal,
+) {
+  if (!needsHold(p, incoming, t)) return;
+  const shot = p.shots[p.shots.indexOf(incoming) - 1];
+  if (!shot) return;
+  const cached = holds.get(assets);
+  if (cached?.plan === p && cached.shot === shot) return cached.image;
+  const at = outgoingTime(shot);
+  const video = assets[shot.clipId].video;
+  await seek(video, shot.offset + at - shot.start, signal);
+  signal.throwIfAborted();
+  const image = document.createElement("canvas");
+  paint(image, { ...p, showTitle: false, words: [] }, video, at, shot);
+  holds.set(assets, { plan: p, shot, image });
+  return image;
+}
+
 export function paint(
   c: HTMLCanvasElement,
   p: Plan,
@@ -181,6 +210,7 @@ export function paint(
   raw = false,
   cover = "",
   previous?: HTMLCanvasElement,
+  capture?: HTMLCanvasElement,
 ) {
   size(c, p);
   const g = c.getContext("2d")!,
@@ -257,10 +287,16 @@ export function paint(
     paintGrade(g, shotGrade(tone, p.grade));
   if (s.mask?.enabled) {
     paintMask(g, s.mask, mt, crop, v);
-    if (s.mask.effect === "matte") return;
   }
+  // Real-time playback holds a recent clean picture. Text belongs to the
+  // current film time only, even when dissolving from the preceding shot.
+  if (capture) {
+    size(capture, p);
+    capture.getContext("2d")!.drawImage(c, 0, 0);
+  }
+  if (s.mask?.enabled && s.mask.effect === "matte") return;
   const dt = t - s.start;
-  if (s.start && dt < 0.24 && !cover) {
+  if (s.start && dt < dissolveDuration && !cover) {
     g.save();
     if (style.transition === "flash") {
       g.globalAlpha = 0.6 * Math.max(0, 1 - dt / 0.16);
@@ -268,7 +304,7 @@ export function paint(
       g.fillRect(0, 0, w, h);
     }
     if (style.transition === "fade" && previous) {
-      g.globalAlpha = clamp(0, 1, 1 - dt / 0.24);
+      g.globalAlpha = clamp(0, 1, 1 - dt / dissolveDuration);
       g.drawImage(previous, 0, 0);
     }
     g.restore();
@@ -352,15 +388,21 @@ export async function play(
     stream: MediaStream | undefined,
     stopped: Promise<Blob> | undefined;
   const frames: Blob[] = [];
-  const prev = document.createElement("canvas");
-  size(prev, p);
+  const fade = p.style.transition === "fade";
+  // Never write to the paused preview cache. Alternate buffers for short
+  // shots whose incoming and outgoing transition windows overlap.
+  let tail = fade ? document.createElement("canvas") : undefined;
+  let spare = fade ? document.createElement("canvas") : undefined;
+  let captured: Shot | undefined;
   const videos = Object.values(assets).map((a) => a.video);
   let last: Shot | undefined;
   const first = current(p, start),
     v = assets[first.clipId].video;
+  let prev = await transitionFrame(p, assets, first, start, signal);
   await seek(v, first.offset + start - first.start, signal);
   if (signal.aborted) return;
-  paint(c, p, v, start, first);
+  paint(c, p, v, start, first, false, "", prev, tail);
+  captured = first;
   if (record) {
     if (!window.MediaRecorder || !c.captureStream)
       throw Error("Recording is unavailable. Try desktop Chrome.");
@@ -389,7 +431,7 @@ export async function play(
     rec.start();
   } else src.connect(ac.destination);
   const zero = ac.currentTime;
-  src.start(zero, start);
+  src.start(zero, start, Math.max(0, Math.min(until, p.duration) - start));
   try {
     await new Promise<void>((resolve, reject) => {
       let frame = 0;
@@ -414,7 +456,8 @@ export async function play(
             el = assets[shot.clipId].video;
           if (last !== shot) {
             if (last) {
-              prev.getContext("2d")!.drawImage(c, 0, 0);
+              prev = captured === last ? tail : undefined;
+              [tail, spare] = [spare, tail];
               assets[last.clipId].video.pause();
             }
             const want = shot.offset + t - shot.start;
@@ -435,8 +478,21 @@ export async function play(
             Math.abs(el.currentTime - (shot.offset + t - shot.start)) > 0.22
           )
             el.currentTime = shot.offset + t - shot.start;
-          if (el.readyState >= 2 && !el.seeking)
-            paint(c, p, el, t, shot, false, "", prev);
+          if (el.readyState >= 2 && !el.seeking) {
+            const capture = captured !== shot || shot.end - t <= 0.12;
+            paint(
+              c,
+              p,
+              el,
+              t,
+              shot,
+              false,
+              "",
+              prev,
+              capture ? tail : undefined,
+            );
+            captured = shot;
+          }
           if (t - lastTick >= 1 / 30) {
             tick(t);
             lastTick = t;
