@@ -40,7 +40,6 @@ import {
   Plus,
   ChevronDown,
   ShieldCheck,
-  HardDrive,
   Upload,
   LockKeyhole,
   LockKeyholeOpen,
@@ -104,6 +103,7 @@ import {
 import { social, report, editorPackage } from "./link";
 import "./base.css";
 import "./studio.css";
+import { Landing, classic, samplePrefix } from "./Landing";
 const formats = ["16:9", "9:16", "1:1"] as const;
 
 const maxAudioBytes = 100 * 1024 * 1024;
@@ -898,8 +898,8 @@ function App() {
     if (!demo) setIssues(new Map());
     const sources = demo
       ? Array.from({ length: 6 }, (_, i) => ({
-          name: pad(i + 1) + ".webm",
-          url: "/demo/" + pad(i + 1) + ".webm",
+          name: samplePrefix + pad(i + 1) + ".webm",
+          url: "/demo/" + samplePrefix + pad(i + 1) + ".webm",
         }))
       : files.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
     const media: Assets = {};
@@ -1006,6 +1006,7 @@ function App() {
           Math.min(demo ? 24 : length, buf.duration),
         );
 
+        if (demo && !classic) plan.title = "Chasing Light";
         if (sequence) plan = assemble(plan);
         release(assets.current);
         assets.current = media;
@@ -1414,7 +1415,10 @@ function App() {
               : choose(v)
           }
         >
-          <img alt="" src={"/demo/" + [1, 4, 3, 2][i] + ".jpg"} />
+          <img
+            alt=""
+            src={"/demo/" + samplePrefix + [1, 4, 3, 2][i] + ".jpg"}
+          />
           <span>{v}</span>
           {(p0 ? p0.style.preset : style) === v && <Check />}
         </button>
@@ -1501,82 +1505,18 @@ function App() {
             <span className="spacer" />
             <span className="local">
               <ShieldCheck />
-              On-device processing
+              No uploads
             </span>
           </>
         )}
       </header>
       {!p ? (
-        <main className="front">
-          <section className="intro">
-            <div className="eyebrow">
-              <span /> AI VIDEO EDITOR
-            </div>
-            <h2>
-              Cut to
-              <br />
-              the <em>beat.</em>
-            </h2>
-            <p>
-              Drop in your clips and a song. Get a first cut that follows the
-              music, with every shot yours to change.
-            </p>
-            <div className="buttons">
-              <button
-                className="btn primary"
-                onClick={() => open("New project")}
-              >
-                <Plus />
-                New project
-              </button>
-              <button className="btn" onClick={() => build(true)}>
-                <Play fill="currentColor" />
-                Try the demo
-              </button>
-            </div>
-            <small>
-              <HardDrive />
-              Your media stays in this browser.
-            </small>
-          </section>
-          <section className="showcase" aria-label="Demo film">
-            <button
-              className="poster"
-              onClick={() => open("Chasing Light · Preview")}
-            >
-              <img
-                src="/demo/poster.jpg"
-                alt="Golden hot air balloons over a mountain range at sunrise"
-              />
-              <span className="counter">01 / 06</span>
-              <span className="posterplay">
-                <Play fill="currentColor" />
-              </span>
-              <span className="posterlabel">
-                Chasing Light <small>00:24</small>
-              </span>
-            </button>
-            <div className="mini">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <img key={i} alt="" src={"/demo/" + i + ".jpg"} />
-              ))}
-            </div>
-            <div className="miniwave">
-              {Array.from({ length: 155 }, (_, i) => (
-                <i
-                  key={i}
-                  style={{
-                    height:
-                      12 +
-                      Math.abs(Math.sin(i * 0.22) * Math.cos(i * 0.9)) * 83 +
-                      "%",
-                  }}
-                />
-              ))}
-            </div>
-            <span className="needle" />
-          </section>
-        </main>
+        <Landing
+          suspended={!!modal || !!busy || drag}
+          create={() => open("New project")}
+          demo={() => build(true)}
+          preview={() => open("Chasing Light · Preview")}
+        />
       ) : (
         s &&
         clip && (
@@ -2702,16 +2642,27 @@ function App() {
             {modal === "Chasing Light · Preview" && (
               <>
                 <video
-                  src="/demo/preview.mp4"
+                  src={classic ? "/demo/preview.mp4" : "/demo/coast.webm"}
                   className="shotfilm"
                   playsInline
                   autoPlay
                   controls
-                  poster="/demo/poster.jpg"
+                  poster={classic ? "/demo/poster.jpg" : "/demo/coast.jpg"}
                   aria-label="Chasing Light sample film"
                 />
                 <div className="row">
-                  <small>Sample edit · 24 seconds</small>
+                  {classic ? (
+                    <small>24 seconds</small>
+                  ) : (
+                    <a
+                      className="filmCredits"
+                      href="https://github.com/LeutzuMarr/Cadence-Studio#credits"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Pexels credits <ArrowUpRight />
+                    </a>
+                  )}
                   <span className="spacer" />
                   <button
                     className="btn primary"
@@ -3065,7 +3016,7 @@ function App() {
                       <Download />
                       Download editor package
                     </button>
-                    {p.music.name === "Dawn.wav" && (
+                    {classic && p.music.name === "Dawn.wav" && (
                       <button
                         className="btn full"
                         onClick={() =>

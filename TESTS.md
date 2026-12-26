@@ -1,5 +1,10 @@
 # Verification • 23–26 December 2026
 
+## Surf preview · 26 December
+
+- Production build and unit checks passed. Seven targeted Chromium cases passed, covering the landing page on phone, tablet and desktop viewports, the import dialog, focus return, reduced motion at startup and while playing, audio controls, seeking and separate surf and balloon sources. Fixed transient horizontal overflow caused by the opening scale animation. The reduced-motion switch test starts a new page in normal mode before changing the preference.
+- Tested the 24-second local preview and a real VP8/Opus export from the new demo after a four-second trim. FFmpeg decoded the 1280 × 720 export. Chromium viewport emulation does not cover physical devices or Safari. The desktop editor adapters remain mock-tested.
+
 ## Timed subtitle import and sync · 26 December
 
 - Started from public main df3ad4a with PR #8 open. Checked its exact head 533fd33, successful Actions run 51895248860 and clean local unit, build and photo regression. Vercel deployment dpl_3TWrwTAHrLMRFwSHZfh697N7uzCM served df3ad4a. An anonymous Chromium smoke test via the workspace proxy returned HTTP 200, 120 BPM and 10 shots. Playback reached 1.44 s and Cut 4 seconds returned 20 s. The proxy test skipped certificate verification. This public version lacks the local changes.

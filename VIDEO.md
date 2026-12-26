@@ -2,6 +2,8 @@
 
 English voiceover • 02:05 polished release • David Catrina
 
+For the balloon footage in this recording, use the [classic demo](https://cadence-studio-dc.vercel.app/?demo=classic). The main landing page now features a surf film.
+
 The polished video uses the updated editor recording, current render of Chasing Light, and the original narration with a 16-second original-music interlude. Screen recording condensed for pace. The film excerpts come from Cadence. The walkthrough narration is synthesized separately with Kokoro. Record in your own voice if preferred.
 
 |Time|Picture|Exact voiceover|
