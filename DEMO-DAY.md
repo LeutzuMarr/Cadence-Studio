@@ -6,7 +6,7 @@
 |---|---|---|
 |0:00|Play the opening seconds of Chasing Light.|Show the result before the technology.|
 |0:10|Click Try the demo.|Six takes and a song go through the real analysis.|
-|0:30|Press Play, pause and select 05.webm.|Read the sampled scores and the model's label.|
+|0:30|Press Play, pause and select coast-05.webm.|Read the sampled scores and the model's label.|
 |0:50|Select the climax at 00:16. Click Lock and Energetic.|The interval stays fixed while surrounding edits change.|
 |1:10|Undo, unlock. Zoom to 2× and open Cut timing; nudge a boundary. Open Edit review.|Show precise editorial control and measured diagnostics, then undo.|
 |1:25|Copilot: “Volumul muzicii 40%; Formato 9:16”; review and confirm.|Two explicit localized commands produce one reversible edit. MiniLM paraphrases remain English.|

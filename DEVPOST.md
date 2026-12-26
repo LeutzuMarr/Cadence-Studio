@@ -12,7 +12,7 @@ On a school trip, everyone films the view. Back home, someone has to find the st
 
 ## What I built
 
-Cadence Studio runs in the browser. Try the included sunrise film, select the strongest moment, lock it and change the style. The pace changes around that decision. Creators can zoom in, move a cut without changing the film duration, and inspect measured beat alignment and source coverage in a clickable edit review. The same editable plan drives preview, captions, rendering and a handoff for professional editors.
+Cadence Studio runs in the browser. Try the included surf film, select the strongest moment, lock it and change the style. The pace changes around that decision. Creators can zoom in, move a cut without changing the film duration, and inspect measured beat alignment and source coverage in a clickable edit review. The same editable plan drives preview, captions, rendering and a handoff for professional editors.
 
 ## How it works
 
@@ -28,12 +28,12 @@ The most useful interaction was a lock. A creator can preserve a moment that mat
 
 ## Impact and limits
 
-A creator can audition several cuts and export a draft without sending footage to a remote inference service. The included 24-second example uses six generated takes and an original 120 BPM track. The strongest musical accent lands at 16 seconds. This is a reproducible example, not a time-saving benchmark or user study.
+A creator can audition several cuts and export a draft without sending footage to a remote inference service. The included 24-second example uses six edited takes from Pexels (credits in README) and an original 120 BPM track. The strongest musical accent lands at 16 seconds. This is a reproducible example, not a time-saving benchmark or user study.
 
 Steady 4/4 music works best. Subject tracking, section labels and typography are estimates. Copilot is a bounded semantic intent classifier, not an unrestricted LLM. Optional language models require large first downloads. Long or unsupported phone codecs can require conversion.
 
 ## Built during ForgeHacks
 
-I built the web interface, media analyzers, planner, shared plan, renderer, sound and caption workflows, editor adapters, original demo assets and test suite during the event with AI coding assistance. The vision, speech and translation models are pretrained.
+I built the web interface, media analyzers, planner, shared plan, renderer, sound and caption workflows, editor adapters, the original score, the classic demo and the surf montage and test suite during the event with AI coding assistance. The vision, speech and translation models are pretrained.
 
 **Built with** • TypeScript, React, Vite, Radix UI, Lucide, TensorFlow.js, MobileNet, MiniLM, Transformers.js, Whisper, M2M100, Flite, Web Audio, Canvas, WebCodecs, Mediabunny, MediaRecorder, fflate, Python, ExtendScript, Playwright and FFmpeg.

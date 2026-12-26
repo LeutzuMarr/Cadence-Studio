@@ -2,6 +2,12 @@
 
 ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. Aim for 15:00 to leave submission time.
 
+## Surf demo gates · 26 December
+
+- [x] Started with matching main and production b7eec6c. No open PRs at baseline. Verified the preview, both demo imports and the reduced-motion behavior in Chromium.
+- [ ] Verify the merged tree and deployment SHA, open the public preview and launch the editor. For existing balloon plans use /?demo=classic. Keep the two demos separate.
+- [ ] Test a physical phone and check browser playback before presenting.
+
 ## Subtitle track gates · 26 December
 
 - [x] Verified public main df3ad4a and Vercel production at that SHA. Checked PR #8 head 533fd33 and [successful validation](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51895248860). Repeated unit tests, build and the photo browser test before adding subtitles locally.
@@ -45,7 +51,7 @@ ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. 
 
 ## What the judge should be able to do
 
-1. Open the public application in current desktop Chrome or Edge (no account). Try the bundled six original clips and 24-second soundtrack. Confirm 120 BPM and a complete timeline.
+1. Open the public application in current desktop Chrome or Edge (no account). Try the bundled six surf clips and 24-second soundtrack. Confirm 120 BPM and a complete timeline.
 2. Lock a shot. Switch to Energetic, check the preserved interval, Undo, and try a reversible instruction. For a semantic proposal use “give the shots room to breathe and soften the transitions”. Review the changes, confirm, then Undo.
 3. Add a caption, edit a word, and preview the 9:16 crop. Export a small video and the Cadence Link ZIP. Inspect the render and validate the editor package.
 4. Open the project title menu, save an edit plan, then restore it against the same source clips. Opt in to local drafts only if desired.

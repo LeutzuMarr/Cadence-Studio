@@ -22,7 +22,11 @@ Use plain subtitle blocks separated by blank lines, up to 500 KB and 4,000 words
 
 ## Start here
 
-Use current desktop Chrome or Edge. Click **Try the demo** for six original WebM takes and a 24-second score. Let analysis finish, press Play and select the climax at 00:16. Click **Lock**, then **Energetic**. Undo and unlock. Open **Cut timing** to move an adjacent boundary by a beat or 0.1 seconds without changing film length; use the timeline zoom for precision. Open **Edit review** for measured cut alignment, source coverage and clickable cautions. Try **Copilot → Volumul muzicii 40%; Formato 9:16** to preview a combined edit, then undo. Open **Shot** to drag a clip on the timeline or use Earlier/Later, ripple delete, duplicate when the song has room, animate a manual crop between start and end poses, set individual exposure and saturation, and copy shot attributes. The loop button repeats the selected shot for preview; project settings list the keyboard shortcuts. Use **Export → Render video** or **Cadence Link** to take the cut with you.
+The home page plays **Chasing Light**, a muted surf montage. Pause, unmute, scrub the filmstrip or open the player. Reduced motion and supported data-saving settings start on a still. **Try the demo** analyzes the same six takes and creates a fresh cut. The editable timeline can differ from the six-shot home page montage.
+
+To reopen a saved balloon edit, use the [classic demo](https://cadence-studio-dc.vercel.app/?demo=classic) and select **Try the demo**. Its original filenames and downloads remain separate. Use the classic version to follow older screenshots and recordings.
+
+Use current desktop Chrome or Edge. Click **Try the demo** for six surf clips and a 24-second score. Let analysis finish, press Play and select the climax at 00:16. Click **Lock**, then **Energetic**. Undo and unlock. Open **Cut timing** to move an adjacent boundary by a beat or 0.1 seconds without changing film length; use the timeline zoom for precision. Open **Edit review** for measured cut alignment, source coverage and clickable cautions. Try **Copilot → Volumul muzicii 40%; Formato 9:16** to preview a combined edit, then undo. Open **Shot** to drag a clip on the timeline or use Earlier/Later, ripple delete, duplicate when the song has room, animate a manual crop between start and end poses, set individual exposure and saturation, and copy shot attributes. The loop button repeats the selected shot for preview; project settings list the keyboard shortcuts. Use **Export → Render video** or **Cadence Link** to take the cut with you.
 
 For your own media, choose New project, add up to 60 clips with unique filenames, then choose one soundtrack under 100 MB. Start with 10–30 clips for best responsiveness. Cancel a long import without replacing the open project. The importer checks every clip for a readable first frame and usable duration before visual analysis. If several fail, use **Replace** or **Remove** on each flagged row. Replacement keeps the position. A later damaged frame can still fail during analysis. For ordered edits, use **Sort by name** to put take2 before take10, then fine-tune with the up and down arrows. Duplicate video names keep the first selection. An optional image or reel guides the style. Automatic cuts use up to the first 40 seconds. **Keep clip order** instead assembles entire takes in the order listed up to the shorter of the song and three minutes. The soundtrack replaces source audio. To keep speech, add a separate narration file in Sound.
 
@@ -145,7 +149,18 @@ Set CHROMIUM_PATH to an installed executable if needed. The browser suite uses t
 
 ## Credits
 
-The six balloon clips, poster, thumbnails and instrumental were generated for this project. The terrain, balloon geometry and light are rendered by [dawn.cpp](tools/dawn.cpp). The score is synthesized by [dawn.py](tools/dawn.py). No stock footage, commercial music or external sample packs are bundled. These original demo assets may be reused royalty-free. The optional walkthrough uses a separate synthetic Kokoro voice, distinct from the English Flite voice inside the editor.
+The surf montage, stills and six edited takes in `public/demo/coast*` use footage under the [Pexels License](https://www.pexels.com/license/). The clips were trimmed, reframed, color graded and conformed to 24 fps. The landing film uses four seconds per take with the original Dawn score. These are sample assets for the project, subject to the source license. No sponsorship is implied.
+
+| Take | Source |
+| --- | --- |
+| 01 | [Taryn Elliott · Back View of a Surfer Walking on the Beach](https://www.pexels.com/video/back-view-of-a-surfer-walking-on-the-beach-8677761/) |
+| 02 | [Taryn Elliott · A Surfer Walking into the Ocean](https://www.pexels.com/video/a-surfer-walking-into-the-ocean-8677881/) |
+| 03 | [정규송 Nui MALAMA · Silhouette of Surfer with Surfboard on Beach at Dusk](https://www.pexels.com/video/silhouette-of-surfer-with-surfboard-on-beach-at-dusk-35257514/) |
+| 04 | [Taryn Elliott · Aerial Footage of Man Surfboarding in Sea](https://www.pexels.com/video/aerial-footage-of-man-surfboarding-in-sea-6624630/) |
+| 05 | [Lukas Rodriguez · Aerial Footage of a Surfer](https://www.pexels.com/video/aerial-footage-of-a-surfer-7193316/) |
+| 06 | [8Percent Media · Surfer at Sunset on Tranquil Beach](https://www.pexels.com/video/surfer-at-sunset-on-tranquil-beach-36146021/) |
+
+The classic balloon clips, poster, thumbnails and instrumental were generated for this project. The terrain, balloon geometry and light are rendered by [dawn.cpp](tools/dawn.cpp). The score is synthesized by [dawn.py](tools/dawn.py). The original classic demo assets may be reused royalty-free. The optional walkthrough uses a separate synthetic Kokoro voice, distinct from the English Flite voice inside the editor.
 
 Foreground segmentation uses [U²-NetP](src/U2NET-NOTICE.txt) and ONNX Runtime Web.
 
