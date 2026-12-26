@@ -283,8 +283,8 @@ export function paint(
   }
   g.restore();
   if (raw) return;
-  if (p.grade || tone.temperature || tone.tint)
-    paintGrade(g, shotGrade(tone, p.grade));
+  if (p.grade || tone.temperature || tone.tint || style.photo?.mix)
+    paintGrade(g, shotGrade(tone, p.grade), style.photo);
   if (s.mask?.enabled) {
     paintMask(g, s.mask, mt, crop, v);
   }

@@ -68,6 +68,12 @@ const data = z.object({
   sfx: z.boolean(),
   volume: z.number().min(0).max(1),
   style: z.object({
+    photo: z
+      .object({
+        colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(4),
+        mix: pct,
+      })
+      .optional(),
     preset: name,
     contrast: z.number().min(50).max(200),
     warmth: z.number().min(-100).max(100),

@@ -32,7 +32,9 @@ export type Music = {
   sections: { start: number; name: string }[];
   peak: number;
 };
+export type PhotoLook = { colors: string[]; mix: number };
 export type Style = {
+  photo?: PhotoLook;
   preset: string;
   contrast: number;
   warmth: number;
