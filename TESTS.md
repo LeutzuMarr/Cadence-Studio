@@ -1,4 +1,14 @@
-# Verification • 23–24 December 2026
+# Verification • 23–26 December 2026
+
+## Cut preview and frame dissolves · 26 December
+
+- The full local production regression passed all 18 Chromium cases in 3.8 minutes, including MiniLM, U²-NetP, recovery and exports. FFmpeg decoded ten browser exports without errors, including the three formats in the downloaded ZIP.
+
+- Node 24 pure tests and TypeScript/Vite production build passed. Covered 12,960 cuts on and just off the 24 fps output grid, bounded preview windows, matte exclusions and opening transition navigation.
+- Reproduced the paused preview mismatch on a16939a. A same-source cut at 1.000 s failed comparison against a separate Chromium seek to 23/24 s. The regression in tests/dissolve.spec.ts now passes. It uses a caption ending exactly at the boundary, a darker incoming shot, keyboard review with a locked neighbor, Escape, automatic return, loop preservation, an unchanged downloaded plan, an axe WCAG A/AA scan and simulated widths of 375, 820 and 1440 pixels.
+- The 1280 × 720 WebM contained 72 frames. At the cut, the decoded 400 × 52 former caption area differed by 1.59/255 mean absolute RGBA levels from a clean JPEG reference. This is a local spot check. It excludes text that should only have appeared on the outgoing shot.
+- Separate local Chromium 158 run on the production bundle used two FFmpeg derivatives of the original demo. The first was a 640 × 360 VP9 WebM with 80 ms frame intervals changing to 40 ms. The second was a VP9 MP4 with a 90° display matrix, correctly imported as 360 × 640. Assembled both 1.6 s takes with Dawn.wav, selected a dissolve, previewed the cut and exported a 720 × 1280 VP8/Opus WebM with 77 frames. FFmpeg decoded both exports. At 360 × 640, the final portrait frame differed from the auto-rotated source by 1.49/255 mean absolute RGB levels in paused preview and 6.43/255 after encoding.
+- Three browser Link packages passed offline validation and Resolve dry run. The two fixture suites used mock Resolve, Premiere and After Effects APIs. Physical phones, HEVC, native editors and optional remote speech and translation models remain unverified.
 
 ## Precision timing · 24 December
 

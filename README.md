@@ -18,6 +18,12 @@ For your own media, choose New project, add up to 60 clips with unique filenames
 
 The project lives in memory by default. Open the title menu to save the plan before closing, or opt into on-device autosave (metadata, text and any sampled mask silhouettes). Reopen the same project and select Restore draft. Restore validates source identifiers, names, dimensions, timing and caption boundaries. Reopen the same clips and music or use the bundled demo, then restore the JSON via the title menu. Recorded voice must be reattached. A plan includes filenames, text, metadata and any low-resolution foreground silhouettes. It does not embed the source video. Only share exports you intend to disclose.
 
+## Check a transition with sound
+
+Select a shot and open **Director → Cut timing**. Choose the boundary before or after it, then use **Preview cut**. Listen to up to one second on each side, limited to those two shots. The playhead returns when the preview finishes. **Stop preview** or Escape returns early. The preview works on locked footage and plays once even with shot looping on. It leaves the edit plan unchanged.
+
+Clicking a shot in the strip moves just past its opening dissolve or flash when there is room. Scrub back to inspect the blend. **Frame dissolve** holds the outgoing picture for a 240 ms blend. Titles and captions follow their own times. The paused film and frame-by-frame export use the same outgoing sample on the 24 fps clock. Real-time playback and recording use a recent decoded frame and can vary with device load. Original view, grade comparisons and Copilot stills isolate the selected shot.
+
 ## Fine-tune a cut without changing film length
 
 Open **Shot → Precision timing** and pick one shot. Each button press makes a single undoable edit. The readout shows the new interval in seconds. Use Tab and Enter to adjust it from the keyboard.

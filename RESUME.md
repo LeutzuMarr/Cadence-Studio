@@ -2,6 +2,12 @@
 
 David Catrina, solo, Open Innovation, ForgeHacks December 2026. Target ready 27 Dec 15:00 Europe/Rome; deadline 18:00 in the brief. Communicate in Romanian. Product and submission are English. Dark minimalist UI, Space Grotesk, Inter, Radix Sand and warm mustard. Client-only architecture, no user media uploads or paid inference keys.
 
+## Cut preview checkpoint (26 December)
+
+Start with public main, open PRs, CI and Vercel. The verified baseline was PR #6 at a16939a0e61fa4c47db8e4e4eff0a9b92331f561. Look for src/transition.ts, tests/dissolve.spec.ts and Director → Cut timing → Preview cut on fix/transition-review-dec26 or a newer main. Preserve subsequent edits. See TESTS.md for the same-source regression, rotation metadata and variable frame rate checks. Use the source archive only if the checkpoint is missing from GitHub.
+
+Keep 27 December for launch verification. By 15:00 Europe/Rome, verify the current alias, commit, media playback, export and recovery, then report submission gates in RELEASE.md. Native hosts and physical phones remain separate checks. No video publication or Devpost submission without explicit approval.
+
 ## Precision timing checkpoint (24 December)
 
 Check main, open PRs, Actions and the production SHA first. The starting release was aa457299365f45b3164364d7e3fca75a6192b0f8 from PR #5. Work on feat/precision-timing-dec24 adds Slip and Slide, restores access to the last video frame and interrupts pending export seeks. Check for src/timing.ts and tests/timing.spec.ts before using any backup. Read PROGRESS, README, TESTS and RELEASE. Keep the 27 December feature freeze and 15:00 Europe/Rome launch check. Do not publish video or submit without explicit owner approval.
