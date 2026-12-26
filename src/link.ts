@@ -1,3 +1,4 @@
+import { lineBreak } from "./subtitles";
 import { strToU8, zipSync, type Zippable } from "fflate";
 import type { Plan, Word } from "./types";
 import { reviewPlan } from "./review";
@@ -80,7 +81,7 @@ function timings(p: Plan, snap = false) {
         }
       }
     }
-    if (text && end - start >= 0.01) words.push({ text, start, end });
+    if (text && end - start >= 0.01) words.push({ ...w, text, start, end });
   });
   return words;
 }
@@ -104,10 +105,9 @@ function phrases(words: Word[], portrait: boolean) {
     const newLine = line.length + w.text.length + 1 > limit;
     if (
       !prev ||
-      w.start - prev.end > 0.5 ||
+      lineBreak(prev, w) ||
       w.end - prev.start > 4.5 ||
-      (newLine && lines.length >= 2) ||
-      /[.!?…]["”']?$/.test(prev.text)
+      (newLine && lines.length >= 2)
     ) {
       breakLine();
       lines.push(w.text);

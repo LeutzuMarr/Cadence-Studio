@@ -1,3 +1,4 @@
+import { wordAt } from "./subtitles";
 import { cutWindow } from "./transition";
 import { Proof } from "./Proof";
 import { rangeLabel } from "./direction";
@@ -374,13 +375,10 @@ export function CueEditor({
   change: (words: Word[]) => void;
   jump: (t: number) => void;
 }) {
-  const i = Math.max(
-      0,
-      p.words.reduce((idx, w, j) => (w.start <= t ? j : idx), 0),
-    ),
+  const i = Math.max(0, wordAt(p.words, t)),
     word = p.words[i];
   return (
-    <section className="cues">
+    <section className="cues" aria-label="Word editor">
       <div className="row">
         <button
           className="icon"
@@ -408,7 +406,14 @@ export function CueEditor({
         low={p.words[i - 1]?.end ?? 0}
         high={p.words[i + 1]?.start ?? p.duration}
         save={(w) => {
-          change(p.words.flatMap((old, j) => (j !== i ? [old] : w ? [w] : [])));
+          const words = p.words.slice();
+          if (w) words[i] = w;
+          else {
+            words.splice(i, 1);
+            if (word.cueStart && words[i])
+              words[i] = { ...words[i], cueStart: true };
+          }
+          change(words);
           if (w) jump(w.start);
         }}
       />
@@ -447,7 +452,8 @@ function CueForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) save({ text: text.trim(), start: +start, end: +end });
+        if (valid)
+          save({ ...word, text: text.trim(), start: +start, end: +end });
       }}
     >
       <input

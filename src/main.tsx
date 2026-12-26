@@ -1,3 +1,4 @@
+import { readSubtitles, shiftTrack } from "./subtitles";
 import { TimingPanel } from "./TimingPanel";
 import { cutWindow, shotEntry } from "./transition";
 import { retime } from "./timing";
@@ -240,6 +241,51 @@ function FileButton({
     </>
   );
 }
+function TrackSync({
+  p,
+  apply,
+}: {
+  p: Plan;
+  apply: (words: Plan["words"]) => void;
+}) {
+  const [step, setStep] = useState(0.1);
+  const first = p.words[0].start,
+    last = p.words.at(-1)!.end;
+  return (
+    <>
+      <div role="status" aria-atomic="true" className="timingReadout">
+        {p.words.length} words · {first.toFixed(3)}s – {last.toFixed(3)}s
+      </div>
+      <label>
+        Shift all captions
+        <select value={step} onChange={(e) => setStep(Number(e.target.value))}>
+          <option value={1 / 24}>1 frame · 24 fps</option>
+          <option value={0.1}>0.1 seconds</option>
+          <option value={0.5}>0.5 seconds</option>
+        </select>
+      </label>
+      <div className="shotButtons">
+        {[-step, step].map((delta) => (
+          <button
+            key={Math.sign(delta)}
+            className="btn"
+            aria-label={
+              delta < 0 ? "Shift captions earlier" : "Shift captions later"
+            }
+            disabled={first + delta < -1e-8 || last + delta > p.duration + 1e-8}
+            onClick={() => {
+              const words = shiftTrack(p.words, p.duration, delta);
+              if (words) apply(words);
+            }}
+          >
+            {delta < 0 ? "Earlier" : "Later"}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Timeline({
   p,
   t,
@@ -271,6 +317,22 @@ function Timeline({
       el.scrollLeft = Math.max(0, x - el.clientWidth / 2);
   }, [zoom, t, p.duration]);
   const pos = (n: number) => (n / p.duration) * 100 + "%";
+  const wordline = useMemo(
+    () =>
+      p.words.length > 0 && (
+        <div className="wordline">
+          {p.words.map((w, i) => (
+            <span
+              key={i}
+              style={{ left: pos(w.start), width: pos(w.end - w.start) }}
+            >
+              {w.text}
+            </span>
+          ))}
+        </div>
+      ),
+    [p.words, p.duration],
+  );
   const selected = current(p, t);
   const marked = useMemo(() => new Set(range), [range]);
   const waveform = useMemo(
@@ -470,18 +532,7 @@ function Timeline({
                   </span>
                 ))}
             </div>
-            {p.words.length > 0 && (
-              <div className="wordline">
-                {p.words.map((w, i) => (
-                  <span
-                    key={i}
-                    style={{ left: pos(w.start), width: pos(w.end - w.start) }}
-                  >
-                    {w.text}
-                  </span>
-                ))}
-              </div>
-            )}
+            {wordline}
             {p.music.beats
               .filter((b) => b < p.duration)
               .map((b) => (
@@ -2320,14 +2371,53 @@ function App() {
                             className="tiny"
                             onClick={() =>
                               document
-                                .querySelector(".cues")
-                                ?.scrollIntoView({ block: "center" })
+                                .querySelector<HTMLInputElement>(
+                                  '.cues input[aria-label="Caption word"]',
+                                )
+                                ?.focus()
                             }
                           >
                             Edit words ↓
                           </button>
                         )}
                       </div>
+                      <section
+                        className="shotSection"
+                        aria-label="Subtitle track"
+                      >
+                        <FileButton
+                          label="Import SRT or VTT"
+                          accept=".srt,.vtt"
+                          choose={([file]) =>
+                            job("Reading subtitles", async () => {
+                              if (file.size > 500000)
+                                throw Error(
+                                  "Use a subtitle file up to 500 KB.",
+                                );
+                              const words = readSubtitles(
+                                await file.text(),
+                                p.duration,
+                              );
+                              commit(
+                                { ...p, words },
+                                words.length +
+                                  " words imported · Undo available",
+                              );
+                              jump(words[0].start);
+                            })
+                          }
+                        />
+                        <small>
+                          Replaces captions only. Word times are estimated
+                          inside each cue. Undo restores the previous track.
+                        </small>
+                        {p.words.length > 0 && (
+                          <TrackSync
+                            p={p}
+                            apply={(words) => patch({ words })}
+                          />
+                        )}
+                      </section>
                       <label>
                         Script
                         <textarea

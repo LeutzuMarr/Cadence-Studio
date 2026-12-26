@@ -1,3 +1,4 @@
+import { captionLine, wordAt } from "./subtitles";
 import { needsHold, outgoingTime, dissolveDuration } from "./transition";
 import { paintGrade, shotGrade } from "./grade";
 import { paintMask } from "./maskPaint";
@@ -332,12 +333,9 @@ export function paint(
     g.globalAlpha = 1;
   }
   if (!cover) {
-    const i = p.words.findIndex((q) => t >= q.start && t < q.end);
-    if (i >= 0) {
-      const group = p.words.slice(
-        Math.floor(i / 4) * 4,
-        Math.floor(i / 4) * 4 + 4,
-      );
+    const i = wordAt(p.words, t);
+    if (i >= 0 && t < p.words[i].end) {
+      const group = captionLine(p.words, i);
       const cy =
         style.placement === "top"
           ? h * 0.16

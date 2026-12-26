@@ -75,7 +75,12 @@ export type Shot = {
   tone?: ShotTone;
   mask?: import("./mask").SubjectMask;
 };
-export type Word = { text: string; start: number; end: number };
+export type Word = {
+  cueStart?: boolean;
+  text: string;
+  start: number;
+  end: number;
+};
 export type Plan = {
   ordered?: boolean;
   clips: Clip[];

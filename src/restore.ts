@@ -123,7 +123,16 @@ const data = z.object({
     )
     .min(1)
     .max(400),
-  words: z.array(z.object({ text: name, start: time, end: time })).max(4000),
+  words: z
+    .array(
+      z.object({
+        cueStart: z.boolean().optional(),
+        text: name,
+        start: time,
+        end: time,
+      }),
+    )
+    .max(4000),
 });
 export async function restore(file: File, p: Plan): Promise<Plan> {
   if (file.size > 5e6)
