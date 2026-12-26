@@ -1,3 +1,4 @@
+import { readSubtitles, shiftTrack } from "./subtitles";
 import { TimingPanel } from "./TimingPanel";
 import { cutWindow, shotEntry } from "./transition";
 import { retime } from "./timing";
@@ -240,6 +241,51 @@ function FileButton({
     </>
   );
 }
+function TrackSync({
+  p,
+  apply,
+}: {
+  p: Plan;
+  apply: (words: Plan["words"]) => void;
+}) {
+  const [step, setStep] = useState(0.1);
+  const first = p.words[0].start,
+    last = p.words.at(-1)!.end;
+  return (
+    <>
+      <div role="status" aria-atomic="true" className="timingReadout">
+        {p.words.length} words · {first.toFixed(3)}s – {last.toFixed(3)}s
+      </div>
+      <label>
+        Shift all captions
+        <select value={step} onChange={(e) => setStep(Number(e.target.value))}>
+          <option value={1 / 24}>1 frame · 24 fps</option>
+          <option value={0.1}>0.1 seconds</option>
+          <option value={0.5}>0.5 seconds</option>
+        </select>
+      </label>
+      <div className="shotButtons">
+        {[-step, step].map((delta) => (
+          <button
+            key={Math.sign(delta)}
+            className="btn"
+            aria-label={
+              delta < 0 ? "Shift captions earlier" : "Shift captions later"
+            }
+            disabled={first + delta < -1e-8 || last + delta > p.duration + 1e-8}
+            onClick={() => {
+              const words = shiftTrack(p.words, p.duration, delta);
+              if (words) apply(words);
+            }}
+          >
+            {delta < 0 ? "Earlier" : "Later"}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Timeline({
   p,
   t,
@@ -271,6 +317,22 @@ function Timeline({
       el.scrollLeft = Math.max(0, x - el.clientWidth / 2);
   }, [zoom, t, p.duration]);
   const pos = (n: number) => (n / p.duration) * 100 + "%";
+  const wordline = useMemo(
+    () =>
+      p.words.length > 0 && (
+        <div className="wordline">
+          {p.words.map((w, i) => (
+            <span
+              key={i}
+              style={{ left: pos(w.start), width: pos(w.end - w.start) }}
+            >
+              {w.text}
+            </span>
+          ))}
+        </div>
+      ),
+    [p.words, p.duration],
+  );
   const selected = current(p, t);
   const marked = useMemo(() => new Set(range), [range]);
   const waveform = useMemo(
@@ -470,18 +532,7 @@ function Timeline({
                   </span>
                 ))}
             </div>
-            {p.words.length > 0 && (
-              <div className="wordline">
-                {p.words.map((w, i) => (
-                  <span
-                    key={i}
-                    style={{ left: pos(w.start), width: pos(w.end - w.start) }}
-                  >
-                    {w.text}
-                  </span>
-                ))}
-              </div>
-            )}
+            {wordline}
             {p.music.beats
               .filter((b) => b < p.duration)
               .map((b) => (
@@ -780,6 +831,55 @@ function App() {
       URL.revokeObjectURL(url);
     }
   }
+  function colorFromPhoto(file: File) {
+    if (!p || busy || rendering || modal) return;
+    void job("Matching film color…", async () => {
+      if (
+        !file.size ||
+        file.size > 25_000_000 ||
+        mediaKind(file) !== "image" ||
+        file.type === "image/svg+xml"
+      )
+        throw Error("Choose a PNG, JPEG, AVIF or WebP under 25 MB.");
+      const ref = await readStyle(file).catch(() => {
+        throw Error("Could not read that photo. Try a PNG or JPEG.");
+      });
+      const photo = { colors: ref.palette, mix: p.style.photo?.mix || 80 };
+      commit(
+        { ...p, style: { ...p.style, photo } },
+        "Photo color applied to all " +
+          p.shots.length +
+          " shots · Undo available",
+      );
+      before(false);
+      grading(false);
+      tab("Style");
+    });
+  }
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      if (
+        !p ||
+        modal ||
+        busy ||
+        rendering ||
+        e.defaultPrevented ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            "input:not([type=range]), textarea, [contenteditable=true]",
+          ))
+      )
+        return;
+      const file = Array.from(e.clipboardData?.files ?? []).find(
+        (f) => mediaKind(f) === "image",
+      );
+      if (!file) return;
+      e.preventDefault();
+      colorFromPhoto(file);
+    }
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  });
   async function build(demo = false) {
     if (importController.current) return;
     if (!demo && (!song || !files.length || files.length > maxClips)) {
@@ -1346,7 +1446,15 @@ function App() {
         dragging(false);
         if (!busy && !rendering && e.dataTransfer.files.length) {
           stop();
-          collect([...e.dataTransfer.files]);
+          const list = [...e.dataTransfer.files];
+          if (
+            p &&
+            !modal &&
+            list.length === 1 &&
+            mediaKind(list[0]) === "image"
+          )
+            colorFromPhoto(list[0]);
+          else collect(list);
         }
       }}
     >
@@ -2025,6 +2133,61 @@ function App() {
                               />
                             ))}
                           </div>
+                          <section
+                            className="shotSection"
+                            aria-label="Photo color"
+                          >
+                            <div className="row">
+                              <strong>Photo color</strong>
+                              <span className="spacer" />
+                              <small>Whole film</small>
+                            </div>
+                            <small>
+                              Paste or drop one photo anywhere. Your cuts stay
+                              in place.
+                            </small>
+                            <FileButton
+                              label={
+                                p.style.photo ? "Replace photo" : "Choose photo"
+                              }
+                              accept="image/png,image/jpeg,image/webp,image/avif"
+                              choose={([f]) => colorFromPhoto(f)}
+                            />
+                            {p.style.photo && (
+                              <>
+                                <div className="palette">
+                                  {p.style.photo.colors.map((c, i) => (
+                                    <span
+                                      key={i}
+                                      style={{ background: c }}
+                                      title={c}
+                                    />
+                                  ))}
+                                </div>
+                                <Line
+                                  name="Photo mix"
+                                  min={0}
+                                  max={100}
+                                  value={p.style.photo.mix}
+                                  change={(mix) =>
+                                    recipe({
+                                      photo: { ...p.style.photo!, mix },
+                                    })
+                                  }
+                                />
+                                <button
+                                  className="tiny"
+                                  onClick={() =>
+                                    patch({
+                                      style: { ...p.style, photo: undefined },
+                                    })
+                                  }
+                                >
+                                  Remove photo color
+                                </button>
+                              </>
+                            )}
+                          </section>
                           <FileButton
                             label="Match a reference"
                             accept="image/*,video/*"
@@ -2208,14 +2371,53 @@ function App() {
                             className="tiny"
                             onClick={() =>
                               document
-                                .querySelector(".cues")
-                                ?.scrollIntoView({ block: "center" })
+                                .querySelector<HTMLInputElement>(
+                                  '.cues input[aria-label="Caption word"]',
+                                )
+                                ?.focus()
                             }
                           >
                             Edit words ↓
                           </button>
                         )}
                       </div>
+                      <section
+                        className="shotSection"
+                        aria-label="Subtitle track"
+                      >
+                        <FileButton
+                          label="Import SRT or VTT"
+                          accept=".srt,.vtt"
+                          choose={([file]) =>
+                            job("Reading subtitles", async () => {
+                              if (file.size > 500000)
+                                throw Error(
+                                  "Use a subtitle file up to 500 KB.",
+                                );
+                              const words = readSubtitles(
+                                await file.text(),
+                                p.duration,
+                              );
+                              commit(
+                                { ...p, words },
+                                words.length +
+                                  " words imported · Undo available",
+                              );
+                              jump(words[0].start);
+                            })
+                          }
+                        />
+                        <small>
+                          Replaces captions only. Word times are estimated
+                          inside each cue. Undo restores the previous track.
+                        </small>
+                        {p.words.length > 0 && (
+                          <TrackSync
+                            p={p}
+                            apply={(words) => patch({ words })}
+                          />
+                        )}
+                      </section>
                       <label>
                         Script
                         <textarea
@@ -3016,7 +3218,13 @@ function App() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {drag && <div className="drag">Drop clips and music here</div>}
+      {drag && (
+        <div className="drag">
+          {p
+            ? "Drop one photo for film color, or media for a new project"
+            : "Drop clips and music here"}
+        </div>
+      )}
       {(busy || rendering) && !(importing && modal === "New project") && (
         <div
           className={"working " + (rendering && !busy ? "record" : "")}

@@ -32,7 +32,9 @@ export type Music = {
   sections: { start: number; name: string }[];
   peak: number;
 };
+export type PhotoLook = { colors: string[]; mix: number };
 export type Style = {
+  photo?: PhotoLook;
   preset: string;
   contrast: number;
   warmth: number;
@@ -73,7 +75,12 @@ export type Shot = {
   tone?: ShotTone;
   mask?: import("./mask").SubjectMask;
 };
-export type Word = { text: string; start: number; end: number };
+export type Word = {
+  cueStart?: boolean;
+  text: string;
+  start: number;
+  end: number;
+};
 export type Plan = {
   ordered?: boolean;
   clips: Clip[];

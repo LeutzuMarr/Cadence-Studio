@@ -1,5 +1,21 @@
 # Verification • 23–26 December 2026
 
+## Timed subtitle import and sync · 26 December
+
+- Started from public main df3ad4a with PR #8 open. Checked its exact head 533fd33, successful Actions run 51895248860 and clean local unit, build and photo regression. Vercel deployment dpl_3TWrwTAHrLMRFwSHZfh697N7uzCM served df3ad4a. An anonymous Chromium smoke test via the workspace proxy returned HTTP 200, 120 BPM and 10 shots. Playback reached 1.44 s and Cut 4 seconds returned 20 s. The proxy test skipped certificate verification. This public version lacks the local changes.
+- Reproduced early text on 533fd33. With the same bundled clip, “Bună” at 0–0.6 s and “Mai târziu” starting at 1.55 s, a paused frame near the start showed all three words. The new production build showed only “Bună”. The automated pause check uses the same grouping function as the compositor.
+- Unit checks include UTF-8 BOM, CRLF, tags, entities, cue identifiers, malformed blocks, duration, overlap, word density, 4,000 word starts, boundary flags through plan restoration and non-destructive track shifts. Production build and separate vision, dialogue and sound checks passed. Optional downloaded ASR and translation models were not run.
+- tests/subtitles.spec.ts uses generated text fixtures with real demo media. It covers keyboard focus, a 100 ms move and Undo, one frame of delay, limits, an invalid replacement, successful WebVTT replacement, JSON restore, unchanged locked shot and script, a scoped overflow check at 375/820/1440 px, an axe A/AA scan, Link ZIP content and video recording. These are simulated viewport sizes. No physical phone or screen reader was tested.
+- FFmpeg decoded the 1280 × 720, 24 fps VP8/Opus export. Visual inspection of frames 0, 1, 13, 25, 37 and 49 showed no text, the four successive highlighted words of “Bună ziua” and “Alt cadru”, then no text. Converting the exported WebVTT to SRT with FFmpeg and reimporting both yielded identical words and millisecond times.
+- The downloaded subtitle package passed the validator (27 files, 90 timeline frames at 30 fps, four words). Resolve dry run and mocks, Premiere and After Effects mocks only. No native desktop host was launched.
+- Full production regression at local code commit 0b4f766 passed all 20 Playwright cases in 4.1 minutes on headless Chromium 158.0.8127.0. FFmpeg decoded 11 WebM outputs including landscape, portrait and square. No application dependency was added.
+
+## Photo color · 26 December
+
+- Pure checks (including invalid palettes and mix values), production build and all 19 local Chromium cases passed in this checkpoint. The browser suite took 3.6 minutes.
+- tests/photo.spec.ts dispatches synthetic ClipboardEvent and DragEvent instances with browser-generated PNG files. The demo WebMs, local image analysis, canvas preview, plan downloads, restoration and recorded file are real. Verified unchanged shot data with a locked shot, unchanged words, exact preview recovery at zero, Undo, a replacement palette, removal and a clean axe scan of the restored Style view. No OS clipboard, physical file drag or screen reader was exercised.
+- An additional Chromium session used a blue mountain PNG with the demo, saved the plan and rendered two shots at 80 mix. FFmpeg decoded the result. The host editor checks remain fixtures, dry runs and mocks. Native desktop projects still need validation.
+
 ## Cut preview and frame dissolves · 26 December
 
 - The full local production regression passed all 18 Chromium cases in 3.8 minutes, including MiniLM, U²-NetP, recovery and exports. FFmpeg decoded ten browser exports without errors, including the three formats in the downloaded ZIP.

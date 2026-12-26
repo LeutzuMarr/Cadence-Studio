@@ -68,6 +68,12 @@ const data = z.object({
   sfx: z.boolean(),
   volume: z.number().min(0).max(1),
   style: z.object({
+    photo: z
+      .object({
+        colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(4),
+        mix: pct,
+      })
+      .optional(),
     preset: name,
     contrast: z.number().min(50).max(200),
     warmth: z.number().min(-100).max(100),
@@ -117,7 +123,16 @@ const data = z.object({
     )
     .min(1)
     .max(400),
-  words: z.array(z.object({ text: name, start: time, end: time })).max(4000),
+  words: z
+    .array(
+      z.object({
+        cueStart: z.boolean().optional(),
+        text: name,
+        start: time,
+        end: time,
+      }),
+    )
+    .max(4000),
 });
 export async function restore(file: File, p: Plan): Promise<Plan> {
   if (file.size > 5e6)

@@ -2,6 +2,19 @@
 
 ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. Aim for 15:00 to leave submission time.
 
+## Subtitle track gates · 26 December
+
+- [x] Verified public main df3ad4a and Vercel production at that SHA. Checked PR #8 head 533fd33 and [successful validation](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51895248860). Repeated unit tests, build and the photo browser test before adding subtitles locally.
+- [x] Reproduced text appearing across pauses. Verified timing, recovery, local video and the exported Link package. See TESTS.md.
+- [ ] GitHub returned 403 on merge and new branch creation. Preserve #8, check for newer work, reconcile the local commits and run CI on the proposed tree. Compare the tested tree with the merge and the deployed SHA. Keep the last working public demo until these checks pass.
+- [ ] Freeze risky changes on 27 December. By 15:00 Europe/Rome verify the public alias, demo, playback, Undo, export, recovery and submission checklist. Only present features available on the verified deployment.
+
+## Photo color gates (26 December)
+
+- [x] Started from main df3ad4a with no open PRs. Local build, unit checks, 19 browser tests and two-shot media export passed.
+- [ ] Verify PR tree and CI, deployed SHA and public demo. Try a copied image and a file drop on a physical desktop before presentation. Keep Choose photo as the keyboard-accessible fallback.
+- [ ] Retain the previous demo and source checkpoints. Freeze risky changes on 27 December. Complete final review by 15:00 Europe/Rome.
+
 ## Cut preview gates (26 December)
 
 - [x] Verified no open PRs at baseline, [main a16939a](https://github.com/LeutzuMarr/Cadence-Studio/commit/a16939a0e61fa4c47db8e4e4eff0a9b92331f561), [successful CI](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51667668180) and matching READY production. Public demo showed 120 BPM and 10 shots. Slip changed the source in-point from 3.000 to 2.958 seconds and Undo restored it.

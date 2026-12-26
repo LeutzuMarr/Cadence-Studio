@@ -77,6 +77,7 @@ async function convert(words: Word[], from: string, to: string) {
     } while (
       i < words.length &&
       group.length < 28 &&
+      !words[i].cueStart &&
       words[i].start - words[i - 1].end < 0.5 &&
       !/[.!?]$/.test(words[i - 1].text)
     );
@@ -108,7 +109,12 @@ async function convert(words: Word[], from: string, to: string) {
         n === tokens.length - 1
           ? end
           : at + ((end - start) * weights[n]) / total;
-      translated.push({ text, start: at, end: until });
+      translated.push({
+        text,
+        start: at,
+        end: until,
+        ...(n === 0 && group[0].cueStart ? { cueStart: true } : {}),
+      });
       at = until;
     });
   }

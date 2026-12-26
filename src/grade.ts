@@ -1,4 +1,4 @@
-import type { Plan, Shot, ShotTone } from "./types";
+import type { Plan, Shot, ShotTone, PhotoLook } from "./types";
 export const neutral = {
   shadows: 0,
   midtones: 0,
@@ -76,9 +76,37 @@ export function shotGrade(tone: ShotTone, base: Grade = neutral): Grade {
   return value;
 }
 const tables = new WeakMap<Grade, ReturnType<typeof curves>>();
-export function paintGrade(g: CanvasRenderingContext2D, grade: Grade) {
+// Four luminance-ordered k-means clusters form a smooth chroma ramp.
+// Preserve source detail while borrowing some of the reference contrast.
+const ramps = new WeakMap<PhotoLook, Float32Array>();
+export function photoRamp(photo: PhotoLook) {
+  const hit = ramps.get(photo);
+  if (hit) return hit;
+  const rgb = photo.colors.map((c) =>
+    [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)),
+  );
+  const out = new Float32Array(768);
+  for (let y = 0; y < 256; y++) {
+    const x = (y * 3) / 255,
+      lo = Math.min(2, Math.floor(x)),
+      f = x - lo;
+    const c = rgb[lo].map((v, j) => v + (rgb[lo + 1][j] - v) * f);
+    const l = (54 * c[0] + 183 * c[1] + 19 * c[2]) / 256;
+    for (let j = 0; j < 3; j++)
+      out[3 * y + j] = y + 0.24 * (l - y) + 1.08 * (c[j] - l);
+  }
+  ramps.set(photo, out);
+  return out;
+}
+export function paintGrade(
+  g: CanvasRenderingContext2D,
+  grade: Grade,
+  photo?: PhotoLook,
+) {
   const { width: w, height: h } = g.canvas;
-  if (Object.entries(grade).some(([k, v]) => k !== "vignette" && v)) {
+  const ramp = photo?.mix ? photoRamp(photo) : undefined;
+  const amount = (photo?.mix ?? 0) * 0.0085;
+  if (ramp || Object.entries(grade).some(([k, v]) => k !== "vignette" && v)) {
     const map = tables.get(grade) ?? curves(grade);
     tables.set(grade, map);
     const [r, green, b] = map;
@@ -88,6 +116,12 @@ export function paintGrade(g: CanvasRenderingContext2D, grade: Grade) {
       d[i] = r[d[i]];
       d[i + 1] = green[d[i + 1]];
       d[i + 2] = b[d[i + 2]];
+      if (ramp) {
+        const j = 3 * ((54 * d[i] + 183 * d[i + 1] + 19 * d[i + 2]) >> 8);
+        d[i] += amount * (ramp[j] - d[i]);
+        d[i + 1] += amount * (ramp[j + 1] - d[i + 1]);
+        d[i + 2] += amount * (ramp[j + 2] - d[i + 2]);
+      }
     }
     g.putImageData(frame, 0, 0);
   }

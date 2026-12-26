@@ -10,6 +10,16 @@ A student covering a school trip can find the best two seconds in a take, see ho
 
 [Copilot screenshot](docs/copilot.jpg) · [Portrait screenshot](docs/portrait.jpg) · [Shot tools screenshot](docs/shot-tools.png) · [Architecture diagram](docs/architecture.png)
 
+## Bring your own subtitles
+
+Open **Captions → Import SRT or VTT** with a film on the timeline. Choose a UTF-8 file with one non-overlapping track. The playhead moves to the first cue. Import replaces captions only. Use **Undo** to get the previous words back. Your narration script, music and cuts stay in place.
+
+If the text trails the voice, select **Shift all captions → 0.1 seconds** and press **Earlier**. Use **Later** if it leads the voice. Choose one frame at 24 fps for fine adjustments or half a second for larger offsets. A disabled direction would move text outside the film. **Edit words** puts keyboard focus in the word field for individual corrections.
+
+Cadence divides each cue evenly among its words. These are estimated highlights. The preview and video show up to four words together and start a fresh group on imported cue boundaries, sentence endings or pauses over half a second. Cadence Link includes phrase subtitles and separate word timing files. Choose captions-readable.srt or captions.vtt for phrases.
+
+Use plain subtitle blocks separated by blank lines, up to 500 KB and 4,000 words. Each word needs at least 42 ms on average within its cue and at most 80 UTF-16 code units. Trim cues to the film before importing. Formatting, positioning, overlapping speakers and embedded karaoke timestamps are outside this importer. Keep the original file for those details.
+
 ## Start here
 
 Use current desktop Chrome or Edge. Click **Try the demo** for six original WebM takes and a 24-second score. Let analysis finish, press Play and select the climax at 00:16. Click **Lock**, then **Energetic**. Undo and unlock. Open **Cut timing** to move an adjacent boundary by a beat or 0.1 seconds without changing film length; use the timeline zoom for precision. Open **Edit review** for measured cut alignment, source coverage and clickable cautions. Try **Copilot → Volumul muzicii 40%; Formato 9:16** to preview a combined edit, then undo. Open **Shot** to drag a clip on the timeline or use Earlier/Later, ripple delete, duplicate when the song has room, animate a manual crop between start and end poses, set individual exposure and saturation, and copy shot attributes. The loop button repeats the selected shot for preview; project settings list the keyboard shortcuts. Use **Export → Render video** or **Cadence Link** to take the cut with you.
@@ -17,6 +27,14 @@ Use current desktop Chrome or Edge. Click **Try the demo** for six original WebM
 For your own media, choose New project, add up to 60 clips with unique filenames, then choose one soundtrack under 100 MB. Start with 10–30 clips for best responsiveness. Cancel a long import without replacing the open project. The importer checks every clip for a readable first frame and usable duration before visual analysis. If several fail, use **Replace** or **Remove** on each flagged row. Replacement keeps the position. A later damaged frame can still fail during analysis. For ordered edits, use **Sort by name** to put take2 before take10, then fine-tune with the up and down arrows. Duplicate video names keep the first selection. An optional image or reel guides the style. Automatic cuts use up to the first 40 seconds. **Keep clip order** instead assembles entire takes in the order listed up to the shorter of the song and three minutes. The soundtrack replaces source audio. To keep speech, add a separate narration file in Sound.
 
 The project lives in memory by default. Open the title menu to save the plan before closing, or opt into on-device autosave (metadata, text and any sampled mask silhouettes). Reopen the same project and select Restore draft. Restore validates source identifiers, names, dimensions, timing and caption boundaries. Reopen the same clips and music or use the bundled demo, then restore the JSON via the title menu. Recorded voice must be reattached. A plan includes filenames, text, metadata and any low-resolution foreground silhouettes. It does not embed the source video. Only share exports you intend to disclose.
+
+## Color a film from a photo
+
+Open a film, then drop a single photo onto the editor, paste an image with Ctrl/Cmd+V outside a text field or choose **Style → Photo color → Choose photo**. Try a blue landscape against the warm demo. Use a browser-readable PNG, JPEG, WebP or AVIF up to 25 MB. Pasting an image URL as text does not fetch it.
+
+The four swatches show the local k-means palette. Cadence maps it to the picture by luminance, keeping detail from the source. It applies to all shots, including locked ones. Cuts, framing, individual settings, captions and sound stay in place. **Photo mix** starts at 80. Set it to zero for comparison, choose **Remove photo color** to clear it or use **Undo**. The plan stores the swatches and amount. The reference photo stays out of the plan.
+
+This is a palette transfer. It does not infer a color for each object or reproduce a professional LUT. **Match a reference** is a separate workflow that can also recut the film.
 
 ## Check a transition with sound
 
