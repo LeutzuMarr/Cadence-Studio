@@ -661,3 +661,31 @@ for (let frame = 1; frame <= 4320; frame++) {
 console.log(
   "PASS • cut preview spans, shot selection and 12,960 frame boundaries",
 );
+
+import { photoRamp } from "../src/grade.ts";
+const photo = { colors: ["#061733", "#045580", "#12bfc3", "#f7eafa"], mix: 80 };
+const ramp = photoRamp(photo);
+assert.equal(ramp.length, 768);
+assert.ok(ramp.every(Number.isFinite));
+assert.equal(photoRamp(photo), ramp);
+assert.ok(ramp[256 + 1] > ramp[255]);
+const matched = { ...p, style: { ...p.style, photo } };
+const reloadPhoto = (value) =>
+  restore(new File([JSON.stringify(value)], "match.json"), p);
+assert.deepEqual((await reloadPhoto(matched)).style.photo, photo);
+for (const invalid of [
+  { mix: -1 },
+  { mix: 101 },
+  { colors: ["red"] },
+  { colors: ["#000000", "#000000", "#gggggg", "#111111"] },
+]) {
+  await assert.rejects(
+    reloadPhoto({
+      ...p,
+      style: { ...p.style, photo: { ...photo, ...invalid } },
+    }),
+  );
+}
+console.log(
+  "PASS • photo palette interpolation, cache, save and invalid inputs",
+);
