@@ -616,3 +616,48 @@ import { timingLimits, timingStep, retime } from "../src/timing.ts";
     "Precision timing: 98 save/restore cases, both edges, locks, masks and beat steps passed.",
   );
 }
+
+import {
+  cutWindow,
+  outgoingTime,
+  needsHold,
+  shotEntry,
+} from "../src/transition.ts";
+assert.deepEqual(cutWindow(p, 0), { start: 1, end: 3 });
+assert.equal(cutWindow(p, -1), undefined);
+assert.equal(cutWindow(p, 1), undefined);
+const short = {
+  ...p,
+  shots: [
+    { start: 0.91, end: 1 },
+    { start: 1, end: 1.11 },
+  ],
+};
+assert.deepEqual(cutWindow(short, 0), { start: 0.91, end: 1.11 });
+assert.equal(outgoingTime({ start: 0, end: 1 }), 23 / 24);
+assert.equal(outgoingTime({ start: 0, end: 1.005 }), 1);
+assert.equal(outgoingTime({ start: 0.998, end: 1 }), 0.998);
+assert.equal(needsHold(p, p.shots[0], 0), false);
+assert.equal(needsHold(p, p.shots[1], 2), true);
+assert.equal(needsHold(p, p.shots[1], 2.25), false);
+assert.equal(
+  needsHold(p, { ...p.shots[1], mask: { enabled: true, effect: "matte" } }, 2),
+  false,
+);
+for (const transition of ["fade", "cut", "flash"]) {
+  const plan = { ...p, style: { ...p.style, transition } };
+  const entry = shotEntry(plan, p.shots[1]);
+  assert.ok(entry >= 2 && entry < 2.35);
+  assert.equal(needsHold(plan, p.shots[1], entry), false);
+  assert.ok(shotEntry(plan, short.shots[1]) < 1.11);
+}
+for (let frame = 1; frame <= 4320; frame++) {
+  for (const drift of [-1e-8, 0, 1e-8]) {
+    const end = frame / 24 + drift;
+    const t = outgoingTime({ start: 0, end });
+    assert.ok(t < end && (Math.round(t * 24) + 1) / 24 >= end);
+  }
+}
+console.log(
+  "PASS • cut preview spans, shot selection and 12,960 frame boundaries",
+);

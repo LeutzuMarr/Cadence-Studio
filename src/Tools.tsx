@@ -1,9 +1,12 @@
+import { cutWindow } from "./transition";
 import { Proof } from "./Proof";
 import { rangeLabel } from "./direction";
 import type { Assets } from "./media";
 import type { Detector } from "./mask";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
+  Play,
+  Square,
   ChevronLeft,
   ChevronRight,
   Check,
@@ -21,11 +24,17 @@ export function CutTiming({
   p,
   index,
   snap,
+  running,
+  reviewing,
+  preview,
   apply,
 }: {
   p: Plan;
   index: number;
   snap: boolean;
+  running: boolean;
+  reviewing: boolean;
+  preview: (i: number) => void;
   apply: (next: Plan, at: number) => void;
 }) {
   const [side, choose] = useState<"in" | "out">("out");
@@ -36,7 +45,8 @@ export function CutTiming({
   const earlier = nextCut(p, i, -1, snap),
     later = nextCut(p, i, 1, snap);
   if (p.shots.length < 2) return null;
-  const at = p.shots[i]?.end ?? 0;
+  const at = p.shots[i].end;
+  const span = cutWindow(p, i)!;
   return (
     <details className="trim cutTiming">
       <summary>
@@ -45,6 +55,7 @@ export function CutTiming({
       <label>
         Boundary
         <select
+          disabled={running}
           aria-label="Cut boundary"
           value={effective}
           onChange={(e) => choose(e.target.value as "in" | "out")}
@@ -58,7 +69,7 @@ export function CutTiming({
       <div className="row cutNudge">
         <button
           className="btn"
-          disabled={earlier === undefined}
+          disabled={running || earlier === undefined}
           onClick={() =>
             earlier !== undefined && apply(rollCut(p, i, earlier), earlier)
           }
@@ -68,7 +79,7 @@ export function CutTiming({
         <strong>{at.toFixed(2)}s</strong>
         <button
           className="btn"
-          disabled={later === undefined}
+          disabled={running || later === undefined}
           onClick={() =>
             later !== undefined && apply(rollCut(p, i, later), later)
           }
@@ -76,6 +87,26 @@ export function CutTiming({
           Later <ChevronRight />
         </button>
       </div>
+      <button
+        className="btn full"
+        onClick={() => preview(i)}
+        disabled={running && !reviewing}
+        aria-describedby="cut-span"
+      >
+        {reviewing ? (
+          <>
+            <Square /> Stop preview
+          </>
+        ) : (
+          <>
+            <Play /> Preview cut
+          </>
+        )}
+      </button>
+      <small id="cut-span">
+        {span.start.toFixed(2)}–{span.end.toFixed(2)}s ·{" "}
+        {reviewing ? "Esc to return" : "Plays once with sound, then returns."}
+      </small>
       <small>
         {!bounds
           ? "Unlock both neighboring shots and leave source footage available."

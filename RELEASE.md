@@ -2,6 +2,13 @@
 
 ForgeHacks deadline from the brief: Sunday 27 December 2026, 18:00 Europe/Rome. Aim for 15:00 to leave submission time.
 
+## Cut preview gates (26 December)
+
+- [x] Verified no open PRs at baseline, [main a16939a](https://github.com/LeutzuMarr/Cadence-Studio/commit/a16939a0e61fa4c47db8e4e4eff0a9b92331f561), [successful CI](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51667668180) and matching READY production. Public demo showed 120 BPM and 10 shots. Slip changed the source in-point from 3.000 to 2.958 seconds and Undo restored it.
+- [x] Passed unit checks, production build and 18 Chromium cases. Reproduced the paused dissolve defect, checked the fix and exported actual VP8/Opus files. See TESTS.md for evidence and limitations.
+- [ ] Match the PR tree to the tested files and require green CI. Recheck the base before merge. Verify the merged tree, deployment SHA and public alias. Preview a cut on the live demo and check the playhead returns.
+- [ ] On 27 December freeze risky changes. Complete the final public release checks by 15:00 Italy time and confirm owner-only submission steps below.
+
 ## Precision timing gates (24 December)
 
 - [x] Verified PR #5 baseline, Git tree, [Actions](https://github.com/LeutzuMarr/Cadence-Studio/actions/runs/51604687101) and READY production SHA aa45729.
