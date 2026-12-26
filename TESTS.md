@@ -1,5 +1,11 @@
 # Verification • 23–26 December 2026
 
+## Photo color · 26 December
+
+- Pure checks (including invalid palettes and mix values), production build and all 19 local Chromium cases passed in this checkpoint. The browser suite took 3.6 minutes.
+- tests/photo.spec.ts dispatches synthetic ClipboardEvent and DragEvent instances with browser-generated PNG files. The demo WebMs, local image analysis, canvas preview, plan downloads, restoration and recorded file are real. Verified unchanged shot data with a locked shot, unchanged words, exact preview recovery at zero, Undo, a replacement palette, removal and a clean axe scan of the restored Style view. No OS clipboard, physical file drag or screen reader was exercised.
+- An additional Chromium session used a blue mountain PNG with the demo, saved the plan and rendered two shots at 80 mix. FFmpeg decoded the result. The host editor checks remain fixtures, dry runs and mocks. Native desktop projects still need validation.
+
 ## Cut preview and frame dissolves · 26 December
 
 - The full local production regression passed all 18 Chromium cases in 3.8 minutes, including MiniLM, U²-NetP, recovery and exports. FFmpeg decoded ten browser exports without errors, including the three formats in the downloaded ZIP.

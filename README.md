@@ -18,6 +18,14 @@ For your own media, choose New project, add up to 60 clips with unique filenames
 
 The project lives in memory by default. Open the title menu to save the plan before closing, or opt into on-device autosave (metadata, text and any sampled mask silhouettes). Reopen the same project and select Restore draft. Restore validates source identifiers, names, dimensions, timing and caption boundaries. Reopen the same clips and music or use the bundled demo, then restore the JSON via the title menu. Recorded voice must be reattached. A plan includes filenames, text, metadata and any low-resolution foreground silhouettes. It does not embed the source video. Only share exports you intend to disclose.
 
+## Color a film from a photo
+
+Open a film, then drop a single photo onto the editor, paste an image with Ctrl/Cmd+V outside a text field or choose **Style → Photo color → Choose photo**. Try a blue landscape against the warm demo. Use a browser-readable PNG, JPEG, WebP or AVIF up to 25 MB. Pasting an image URL as text does not fetch it.
+
+The four swatches show the local k-means palette. Cadence maps it to the picture by luminance, keeping detail from the source. It applies to all shots, including locked ones. Cuts, framing, individual settings, captions and sound stay in place. **Photo mix** starts at 80. Set it to zero for comparison, choose **Remove photo color** to clear it or use **Undo**. The plan stores the swatches and amount. The reference photo stays out of the plan.
+
+This is a palette transfer. It does not infer a color for each object or reproduce a professional LUT. **Match a reference** is a separate workflow that can also recut the film.
+
 ## Check a transition with sound
 
 Select a shot and open **Director → Cut timing**. Choose the boundary before or after it, then use **Preview cut**. Listen to up to one second on each side, limited to those two shots. The playhead returns when the preview finishes. **Stop preview** or Escape returns early. The preview works on locked footage and plays once even with shot looping on. It leaves the edit plan unchanged.
