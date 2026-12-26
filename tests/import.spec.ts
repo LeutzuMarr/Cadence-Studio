@@ -90,11 +90,11 @@ test("Cancel while a demo video load is stalled", async ({ page }) => {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/demo/01.webm", async (route) => {
+  await page.route("**/demo/coast-01.webm", async (route) => {
     await gate;
     await route.abort().catch(() => {});
   });
-  const request = page.waitForRequest("**/demo/01.webm");
+  const request = page.waitForRequest("**/demo/coast-01.webm");
   try {
     await page.getByRole("button", { name: "Try the demo" }).click();
     await request;
